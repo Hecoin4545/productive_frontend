@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
-  LayoutDashboard, BookOpen, CalendarDays,
+  LayoutDashboard, BookOpen, CalendarDays, Compass,
   FolderOpen, Timer, BarChart3, LogOut,
   PanelLeftClose, PanelLeft, Search, Check, Sparkles
 } from 'lucide-react';
@@ -12,6 +12,7 @@ const navItems = [
   { to: '/today', label: 'Today', icon: LayoutDashboard, tag: 'LIVE' },
   { to: '/learning', label: 'Learning Paths', icon: BookOpen, badgeKey: 'pathsCount' },
   { to: '/calendar', label: 'Calendar & Schedule', icon: CalendarDays },
+  { to: '/plan', label: 'Plan', icon: Compass },
   { to: '/resources', label: 'Resources Vault', icon: FolderOpen },
   { to: '/timer', label: 'Study Timer', icon: Timer },
   { to: '/analytics', label: 'Telemetry & Analytics', icon: BarChart3 },

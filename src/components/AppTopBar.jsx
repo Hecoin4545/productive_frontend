@@ -10,6 +10,7 @@ const ROUTE_LABELS = {
   '/today': 'Today Protocol',
   '/learning': 'Learning Paths',
   '/calendar': 'Calendar & Schedule',
+  '/plan': 'Competition & Event Plan',
   '/resources': 'Knowledge Vault',
   '/timer': 'Study Timer & Focus',
   '/analytics': 'Telemetry & Insights'
