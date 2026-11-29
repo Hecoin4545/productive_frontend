@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Clock,
   ExternalLink, CheckCircle2, Circle, Users, Code2, Target,
-  Trophy, Trash2, Edit3, RefreshCw, ListTodo, Search, Sparkles,
-  MapPin, Globe, Layers, ArrowRight, CheckSquare
+  Trophy, Trash2, Edit3, RefreshCw, ListTodo, Search,
+  MapPin, Globe, Layers, ArrowRight, CheckSquare, Bell, BellOff, Mail
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader.jsx';
 import StatCard from '../components/StatCard.jsx';
 import PlanEventModal from '../components/PlanEventModal.jsx';
+import { usePlanReminders } from '../context/PlanReminderContext.jsx';
 import {
   CATEGORY_META,
   PHASE_TYPES,
@@ -21,46 +23,21 @@ import {
   deletePlan,
   createTodo
 } from '../services/api.js';
+import {
+  INTERVAL_OPTIONS,
+  analyzePlan,
+  formatMinutesShort,
+  getCountdownBadge,
+  parsePlanDateTime as parseEventDateTime,
+  toDateKey
+} from '../utils/planReminders.js';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const toDateKey = (val) => {
-  const d = new Date(val);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 const isSameDay = (a, b) =>
   a.getFullYear() === b.getFullYear() &&
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
-
-const parseEventDateTime = (dateVal, timeStr = '09:00') => {
-  const key = typeof dateVal === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateVal)
-    ? dateVal.slice(0, 10)
-    : toDateKey(dateVal);
-  const [y, m, d] = key.split('-').map(Number);
-  const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0);
-};
-
-const getCountdownBadge = (plan, now = new Date()) => {
-  if (plan.status === 'completed') return { label: 'COMPLETED', tone: 'success' };
-  const start = parseEventDateTime(plan.startDate, plan.startTime || '09:00');
-  const end = parseEventDateTime(plan.endDate || plan.startDate, plan.endTime || '21:00');
-
-  if (now >= start && now <= end) {
-    const remHrs = Math.max(1, Math.round((end - now) / 3600000));
-    return { label: `LIVE · ${remHrs}H LEFT`, tone: 'live' };
-  }
-  if (now > end) {
-    return { label: 'ENDED', tone: 'muted' };
-  }
-  const diffMins = Math.round((start - now) / 60000);
-  const days = Math.floor(diffMins / 1440);
-  const hours = Math.floor((diffMins % 1440) / 60);
-  if (days > 0) return { label: `T-${days}D ${hours}H`, tone: 'upcoming' };
-  return { label: `T-${hours}H ${diffMins % 60}M`, tone: 'soon' };
-};
 
 const getPhaseTypeMeta = (type) =>
   PHASE_TYPES.find(p => p.value === type) || { label: 'Milestone', color: '#141413' };
@@ -85,6 +62,17 @@ const getMonthCells = (date) => {
 };
 
 export default function PlanPage() {
+  const [searchParams] = useSearchParams();
+  const {
+    planSummaries,
+    desktopPermission,
+    requestDesktopPermission,
+    triggerManualCheck,
+    snoozePlan,
+    updateReminderConfig,
+    sendManualEmail
+  } = usePlanReminders();
+
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -103,10 +91,41 @@ export default function PlanPage() {
   const [modalDefaultDate, setModalDefaultDate] = useState(() => toDateKey(new Date()));
   const [modalDefaultCategory, setModalDefaultCategory] = useState('hackathon');
   const [syncingTodos, setSyncingTodos] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  const broadcastPlansSync = (detail) => {
+    window.dispatchEvent(new CustomEvent('plan-events-updated', { detail: { ...detail, source: 'plan-page' } }));
+  };
 
   useEffect(() => {
     fetchPlans();
   }, []);
+
+  // Listen to updates coming from global reminder toast / topbar bell
+  useEffect(() => {
+    const onExternalSync = (e) => {
+      const detail = e.detail || {};
+      if (detail.source === 'plan-page') return;
+      if (detail.plan) {
+        setPlans(prev => prev.map(p => (p._id === detail.plan._id ? detail.plan : p)));
+      }
+    };
+    window.addEventListener('plan-events-updated', onExternalSync);
+    return () => window.removeEventListener('plan-events-updated', onExternalSync);
+  }, []);
+
+  // Support deep-linking via ?event=<id>
+  useEffect(() => {
+    const targetId = searchParams.get('event');
+    if (!targetId || plans.length === 0) return;
+    const match = plans.find(p => p._id === targetId);
+    if (match) {
+      setSelectedPlanId(match._id);
+      setSelectedDateKey(toDateKey(match.startDate));
+      const dt = parseEventDateTime(match.startDate, '12:00');
+      setCurrentMonth(new Date(dt.getFullYear(), dt.getMonth(), 1));
+    }
+  }, [searchParams, plans]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -121,6 +140,7 @@ export default function PlanPage() {
       const res = await getPlans();
       const list = Array.isArray(res.data?.data) ? res.data.data : [];
       setPlans(list);
+      broadcastPlansSync({ plans: list });
       if (list.length > 0 && !selectedPlanId) {
         const now = new Date();
         const nextUpcoming = list.find(p => parseEventDateTime(p.endDate || p.startDate, p.endTime) >= now);
@@ -157,8 +177,9 @@ export default function PlanPage() {
         if (updated) {
           setPlans(prev => prev.map(p => (p._id === updated._id ? updated : p)));
           setSelectedPlanId(updated._id);
+          broadcastPlansSync({ plan: updated });
         }
-        setNotice('Competition plan updated.');
+        setNotice('Competition plan updated & reminder schedule synced.');
       } else {
         const res = await createPlan(payload);
         const created = res.data?.data;
@@ -166,8 +187,9 @@ export default function PlanPage() {
           setPlans(prev => [...prev, created].sort((a, b) => new Date(a.startDate) - new Date(b.startDate)));
           setSelectedPlanId(created._id);
           setSelectedDateKey(toDateKey(created.startDate));
+          broadcastPlansSync({ plan: created });
         }
-        setNotice('Event scheduled onto mission calendar.');
+        setNotice('Event scheduled with interval reminders enabled.');
       }
       setModalOpen(false);
       setEditingPlan(null);
@@ -191,6 +213,7 @@ export default function PlanPage() {
         }
         return next;
       });
+      broadcastPlansSync({ plan, deleted: true });
       setNotice('Event removed from plan.');
     } catch (err) {
       console.error('Delete plan error:', err);
@@ -200,9 +223,12 @@ export default function PlanPage() {
 
   const handleStatusChange = async (plan, nextStatus) => {
     const prevPlans = plans;
-    setPlans(prev => prev.map(p => (p._id === plan._id ? { ...p, status: nextStatus } : p)));
+    const optimistic = { ...plan, status: nextStatus };
+    setPlans(prev => prev.map(p => (p._id === plan._id ? optimistic : p)));
+    broadcastPlansSync({ plan: optimistic });
     try {
-      await updatePlan(plan._id, { status: nextStatus });
+      const res = await updatePlan(plan._id, { status: nextStatus });
+      if (res.data?.data) broadcastPlansSync({ plan: res.data.data });
       setNotice(`Status set to ${STATUS_META[nextStatus]?.label || nextStatus}.`);
     } catch (err) {
       console.error('Status update failed:', err);
@@ -215,9 +241,12 @@ export default function PlanPage() {
       idx === phaseIdx ? { ...ph, completed: !ph.completed } : ph
     );
     const prevPlans = plans;
-    setPlans(prev => prev.map(p => (p._id === plan._id ? { ...p, schedule: nextSchedule } : p)));
+    const optimistic = { ...plan, schedule: nextSchedule };
+    setPlans(prev => prev.map(p => (p._id === plan._id ? optimistic : p)));
+    broadcastPlansSync({ plan: optimistic });
     try {
-      await updatePlan(plan._id, { schedule: nextSchedule });
+      const res = await updatePlan(plan._id, { schedule: nextSchedule });
+      if (res.data?.data) broadcastPlansSync({ plan: res.data.data });
     } catch (err) {
       console.error('Phase toggle failed:', err);
       setPlans(prevPlans);
@@ -229,12 +258,44 @@ export default function PlanPage() {
       idx === prepIdx ? { ...item, done: !item.done } : item
     );
     const prevPlans = plans;
-    setPlans(prev => prev.map(p => (p._id === plan._id ? { ...p, prepChecklist: nextPrep } : p)));
+    const optimistic = { ...plan, prepChecklist: nextPrep };
+    setPlans(prev => prev.map(p => (p._id === plan._id ? optimistic : p)));
+    broadcastPlansSync({ plan: optimistic });
     try {
-      await updatePlan(plan._id, { prepChecklist: nextPrep });
+      const res = await updatePlan(plan._id, { prepChecklist: nextPrep });
+      if (res.data?.data) broadcastPlansSync({ plan: res.data.data });
     } catch (err) {
       console.error('Checklist toggle failed:', err);
       setPlans(prevPlans);
+    }
+  };
+
+  const handleReminderConfigPatch = async (plan, patch) => {
+    try {
+      const updated = await updateReminderConfig(plan._id, patch);
+      if (updated) {
+        setPlans(prev => prev.map(p => (p._id === updated._id ? updated : p)));
+      }
+      setNotice('Reminder preferences updated.');
+    } catch {
+      setNotice('Could not update reminder settings.');
+    }
+  };
+
+  const handleSendReminderEmail = async (plan) => {
+    if (!plan || sendingEmail) return;
+    try {
+      setSendingEmail(true);
+      const res = await sendManualEmail(plan._id);
+      if (res?.skipped) {
+        setNotice(res.message || 'SMTP email is not configured on backend.');
+      } else {
+        setNotice('Reminder summary email sent!');
+      }
+    } catch (err) {
+      setNotice(err.response?.data?.message || 'Could not send reminder email.');
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -495,6 +556,49 @@ export default function PlanPage() {
         />
       </div>
 
+      {/* Reminder Radar Strip */}
+      {planSummaries.length > 0 && (
+        <div className="mx-card plan-radar-bar">
+          <div className="plan-radar-left">
+            <span className="plan-radar-pill">
+              <Bell size={12} color="#E03E2D" /> REMINDER ENGINE ACTIVE
+            </span>
+            <span className="plan-radar-summary">
+              {(() => {
+                const top = planSummaries[0];
+                const { plan, analysis } = top;
+                const pieces = [`${plan.title}`];
+                if (analysis.nextMilestoneLabel) {
+                  pieces.push(
+                    analysis.nextMilestoneMins <= 0
+                      ? `${analysis.nextMilestoneLabel} NOW`
+                      : `${analysis.nextMilestoneLabel} in ${formatMinutesShort(analysis.nextMilestoneMins)}`
+                  );
+                }
+                if (analysis.remainingCount > 0) {
+                  pieces.push(`${analysis.remainingCount} item${analysis.remainingCount === 1 ? '' : 's'} left`);
+                }
+                return pieces.join(' · ');
+              })()}
+            </span>
+          </div>
+          <div className="plan-radar-actions">
+            {desktopPermission === 'default' && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={requestDesktopPermission}>
+                Enable Desktop Alerts
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => triggerManualCheck()}
+            >
+              <Bell size={12} /> Remind Now
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Controls Bar */}
       <div className="mx-card plan-controls-bar">
         <div className="plan-controls-left">
@@ -694,6 +798,14 @@ export default function PlanPage() {
                 onTogglePrep={handleTogglePrepDone}
                 onSyncToTodos={() => handleSyncToTodos(selectedPlan)}
                 syncingTodos={syncingTodos}
+                onUpdateReminder={(patch) => handleReminderConfigPatch(selectedPlan, patch)}
+                onRemindNow={() => triggerManualCheck(selectedPlan._id)}
+                onSnooze={(mins) => {
+                  snoozePlan(selectedPlan._id, mins);
+                  setNotice(`Reminders snoozed for ${mins}m.`);
+                }}
+                onSendEmail={() => handleSendReminderEmail(selectedPlan)}
+                sendingEmail={sendingEmail}
               />
             ) : (
               <div className="mx-card plan-inspector-empty">
@@ -838,10 +950,18 @@ function MissionInspector({
   onTogglePhase,
   onTogglePrep,
   onSyncToTodos,
-  syncingTodos
+  syncingTodos,
+  onUpdateReminder,
+  onRemindNow,
+  onSnooze,
+  onSendEmail,
+  sendingEmail
 }) {
   const cat = CATEGORY_META[plan.category] || CATEGORY_META.other;
-  const countdown = getCountdownBadge(plan);
+  const analysis = analyzePlan(plan);
+  const countdown = analysis.countdown;
+  const rCfg = analysis.cfg;
+  const snoozed = rCfg.snoozedUntil && new Date(rCfg.snoozedUntil) > new Date();
   const startKey = toDateKey(plan.startDate);
   const endKey = toDateKey(plan.endDate || plan.startDate);
   const duration = formatDurationLabel(startKey, plan.startTime, endKey, plan.endTime);
@@ -909,6 +1029,71 @@ function MissionInspector({
           <div className="plan-mini-label">DURATION</div>
           <div className="plan-mini-val">{duration}</div>
         </div>
+      </div>
+
+      {/* Reminder Engine Box */}
+      <div className="plan-inspector-reminder-box">
+        <div className="plan-section-heading-row" style={{ marginBottom: '6px' }}>
+          <span className="plan-section-heading">
+            {rCfg.enabled ? <Bell size={12} color="#E03E2D" /> : <BellOff size={12} />}
+            INTERVAL REMINDERS
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <select
+              className="plan-status-select"
+              value={rCfg.intervalMinutes}
+              onChange={(e) => onUpdateReminder({ intervalMinutes: Number(e.target.value), enabled: true, snoozedUntil: null })}
+              aria-label="Reminder interval"
+              disabled={!rCfg.enabled}
+            >
+              {INTERVAL_OPTIONS.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className={`plan-reminder-toggle-btn ${rCfg.enabled ? 'on' : ''}`}
+              onClick={() => onUpdateReminder({ enabled: !rCfg.enabled, snoozedUntil: null })}
+            >
+              {rCfg.enabled ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
+
+        <div className="plan-inspector-reminder-meta">
+          {analysis.isClosed || analysis.isEnded ? (
+            <span>Event closed — reminders inactive.</span>
+          ) : !rCfg.enabled ? (
+            <span>Paused. Turn ON for regular check-ins on remaining items & timelines.</span>
+          ) : snoozed ? (
+            <span>Snoozed until {new Date(rCfg.snoozedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</span>
+          ) : (
+            <span>
+              Alerting every <strong>{formatMinutesShort(rCfg.intervalMinutes)}</strong> &amp; <strong>{rCfg.leadMinutes}m</strong> before milestones.
+              {analysis.remainingCount > 0 ? ` ${analysis.remainingCount} item${analysis.remainingCount === 1 ? '' : 's'} left.` : ' All tasks ready.'}
+            </span>
+          )}
+        </div>
+
+        {!analysis.isClosed && !analysis.isEnded && (
+          <div className="plan-inspector-reminder-actions">
+            <button type="button" className="plan-reminder-mini-btn" onClick={onRemindNow}>
+              <Bell size={11} /> Remind Now
+            </button>
+            <button type="button" className="plan-reminder-mini-btn" onClick={() => onSnooze(30)}>
+              <Clock size={11} /> Snooze 30m
+            </button>
+            <button
+              type="button"
+              className="plan-reminder-mini-btn"
+              onClick={onSendEmail}
+              disabled={sendingEmail}
+              title="Send current remaining tasks & schedule summary to your email"
+            >
+              <Mail size={11} /> {sendingEmail ? 'Sending...' : 'Email Summary'}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Track / Objective */}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Sidebar from './Sidebar.jsx';
 import AppTopBar from './AppTopBar.jsx';
 import GlobalTimerWidget from './GlobalTimerWidget.jsx';
+import PlanReminderToast from './PlanReminderToast.jsx';
 import { useTimer } from '../context/TimerContext.jsx';
 
 export default function AppLayout() {
@@ -62,6 +63,7 @@ export default function AppLayout() {
           onToggleCollapse={toggleSidebar}
         />
         <GlobalTimerWidget />
+        <PlanReminderToast />
         <div className="page-content">
           <Outlet />
         </div>

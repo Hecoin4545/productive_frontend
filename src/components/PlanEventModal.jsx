@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   X, Plus, Trash2, ArrowUp, ArrowDown, Sparkles,
-  Calendar, Clock, Users, Code2, CheckSquare, Link2, Layers
+  Calendar, Clock, Users, Code2, CheckSquare, Link2, Layers, Bell
 } from 'lucide-react';
 import {
   CATEGORY_META,
@@ -10,6 +10,12 @@ import {
   generateScheduleBlueprint,
   formatDurationLabel
 } from '../data/planTemplates.js';
+import {
+  DEFAULT_REMINDER_CONFIG,
+  INTERVAL_OPTIONS,
+  LEAD_OPTIONS,
+  normalizeReminderConfig
+} from '../utils/planReminders.js';
 
 const TABS = [
   { id: 'basics', label: '01 // BASICS & WINDOW' },
@@ -43,7 +49,8 @@ const emptyFormState = (defaultDate = new Date().toISOString().slice(0, 10), def
     schedule: [],
     prepChecklist: meta.defaultChecklist.map(item => ({ ...item })),
     links: [],
-    notes: ''
+    notes: '',
+    reminderConfig: { ...DEFAULT_REMINDER_CONFIG }
   };
 };
 
@@ -72,6 +79,25 @@ export default function PlanEventModal({
   const [newPrepText, setNewPrepText] = useState('');
   const [newMember, setNewMember] = useState({ name: '', role: '', handle: '' });
   const [newLink, setNewLink] = useState({ label: '', url: '' });
+  const [notifPerm, setNotifPerm] = useState(() => (
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  ));
+
+  const updateReminderField = (field, val) => {
+    setForm(prev => ({
+      ...prev,
+      reminderConfig: {
+        ...normalizeReminderConfig(prev.reminderConfig),
+        [field]: val
+      }
+    }));
+  };
+
+  const handleEnableBrowserAlerts = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    const res = await Notification.requestPermission();
+    setNotifPerm(res);
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -101,7 +127,8 @@ export default function PlanEventModal({
         schedule: Array.isArray(initialEvent.schedule) ? initialEvent.schedule.map(s => ({ ...s })) : [],
         prepChecklist: Array.isArray(initialEvent.prepChecklist) ? initialEvent.prepChecklist.map(c => ({ ...c })) : [],
         links: Array.isArray(initialEvent.links) ? initialEvent.links.map(l => ({ ...l })) : [],
-        notes: initialEvent.notes || ''
+        notes: initialEvent.notes || '',
+        reminderConfig: normalizeReminderConfig(initialEvent.reminderConfig)
       });
     } else {
       setForm(emptyFormState(defaultDate, defaultCategory));
@@ -495,12 +522,108 @@ export default function PlanEventModal({
                   </select>
                 </div>
               </div>
+
+              {/* Regular Interval Reminders & Timeline Alerts */}
+              <div className="plan-window-box">
+                <div className="plan-window-box-head">
+                  <span><Bell size={12} /> REGULAR INTERVAL & TIMELINE REMINDERS</span>
+                  <label className="plan-toggle-inline">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.reminderConfig?.enabled)}
+                      onChange={e => updateReminderField('enabled', e.target.checked)}
+                    />
+                    <span>{form.reminderConfig?.enabled ? 'ACTIVE' : 'PAUSED'}</span>
+                  </label>
+                </div>
+
+                {form.reminderConfig?.enabled ? (
+                  <div className="plan-form-stack" style={{ gap: '10px' }}>
+                    <div className="plan-form-grid-2">
+                      <div>
+                        <label className="plan-field-label">REMIND ABOUT ITEMS LEFT EVERY</label>
+                        <div className="plan-pill-select-row">
+                          {INTERVAL_OPTIONS.map(opt => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              className={`plan-tech-chip ${Number(form.reminderConfig.intervalMinutes) === opt.value ? 'active' : ''}`}
+                              onClick={() => updateReminderField('intervalMinutes', opt.value)}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="plan-field-label">ALERT BEFORE TIMELINE PHASE / START</label>
+                        <div className="plan-pill-select-row">
+                          {LEAD_OPTIONS.map(opt => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              className={`plan-tech-chip ${Number(form.reminderConfig.leadMinutes) === opt.value ? 'active' : ''}`}
+                              onClick={() => updateReminderField('leadMinutes', opt.value)}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="plan-reminder-channels">
+                      <label className="plan-channel-check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form.reminderConfig.notifyDesktop)}
+                          onChange={e => updateReminderField('notifyDesktop', e.target.checked)}
+                        />
+                        <span>Desktop Browser Alert</span>
+                      </label>
+                      <label className="plan-channel-check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form.reminderConfig.notifySound)}
+                          onChange={e => updateReminderField('notifySound', e.target.checked)}
+                        />
+                        <span>Sound Chime</span>
+                      </label>
+                      <label className="plan-channel-check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form.reminderConfig.notifyEmail)}
+                          onChange={e => updateReminderField('notifyEmail', e.target.checked)}
+                        />
+                        <span>Email Digest</span>
+                      </label>
+                      {form.reminderConfig.notifyDesktop && notifPerm === 'default' && (
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={handleEnableBrowserAlerts}>
+                          Allow Browser Notifications
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)', margin: 0 }}>
+                    Automatic reminders are paused for this event. Enable anytime to get regular check-ins on remaining tasks and approaching phases.
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
           {/* TAB 2: FULL EVENT SCHEDULE */}
           {activeTab === 'schedule' && (
             <div className="plan-form-stack">
+              {form.reminderConfig?.enabled && (
+                <div className="plan-reminder-hint-bar">
+                  <Bell size={12} color="#E03E2D" />
+                  <span>
+                    Reminders active: we will alert you every <strong>{form.reminderConfig.intervalMinutes}m</strong> about unfinished phases/prep and <strong>{form.reminderConfig.leadMinutes}m</strong> before any timeline block starts.
+                  </span>
+                </div>
+              )}
               <div className="plan-blueprint-bar">
                 <div className="plan-blueprint-label">
                   <Sparkles size={13} color="#E03E2D" />
