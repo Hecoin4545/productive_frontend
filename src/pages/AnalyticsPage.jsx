@@ -364,7 +364,7 @@ export default function AnalyticsPage() {
               {subjects.subjects.map((s, idx) => {
                 const pct = (s.seconds / maxSubjectSeconds) * 100;
                 return (
-                  <div key={s.subject} style={{ padding: '8px 10px', border: '1px solid var(--color-border)', borderRadius: '2px', background: subject === s.subject ? 'var(--color-bg-secondary)' : '#FFFFFF' }}>
+                  <div key={s.subject} style={{ padding: '8px 10px', border: '1px solid var(--color-border)', borderRadius: '2px', background: subject === s.subject ? 'var(--color-surface-hover)' : 'var(--color-surface)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                       <span style={{ fontSize: '12px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <span style={{ width: '8px', height: '8px', background: s.color || 'var(--color-text-primary)', display: 'inline-block' }}></span>
@@ -487,7 +487,7 @@ export default function AnalyticsPage() {
                       {a.durationFormatted || '45m'}
                     </td>
                     <td style={{ textAlign: 'center' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--color-success, #16A34A)', background: '#ECFDF5', border: '1px solid #BBF7D0', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: 'var(--color-success-text)', background: 'var(--color-success-light)', border: '1px solid var(--color-success-border)', padding: '2px 8px', borderRadius: '4px', fontWeight: 600 }}>
                         ✓ Logged
                       </span>
                     </td>

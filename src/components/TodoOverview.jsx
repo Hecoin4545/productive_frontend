@@ -323,9 +323,9 @@ export default function TodoOverview({ todos: initialTodos }) {
                         cursor: 'pointer',
                         border: planForm.priority === p ? '1.5px solid var(--color-accent)' : '1px solid var(--color-border)',
                         background: planForm.priority === p 
-                          ? (p === 'high' ? '#FEECE9' : p === 'medium' ? '#FFFBEB' : '#ECFDF5') 
+                          ? (p === 'high' ? 'var(--color-accent-red-bg)' : p === 'medium' ? 'var(--color-warning-light)' : 'var(--color-success-light)') 
                           : 'var(--color-bg-subtle)',
-                        color: p === 'high' ? 'var(--color-accent-red, #DC2626)' : p === 'medium' ? '#B45309' : '#047857'
+                        color: p === 'high' ? 'var(--color-accent-red)' : p === 'medium' ? 'var(--color-warning-text)' : 'var(--color-success-text)'
                       }}
                     >
                       {p}

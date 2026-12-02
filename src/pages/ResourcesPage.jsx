@@ -296,7 +296,7 @@ export default function ResourcesPage() {
                 borderRadius: '3px',
                 border: selectedType === t.id ? '1px solid var(--color-text-primary)' : '1px solid var(--color-border)',
                 background: selectedType === t.id ? 'var(--color-text-primary)' : 'transparent',
-                color: selectedType === t.id ? '#FFFFFF' : 'var(--color-text-secondary)',
+                color: selectedType === t.id ? 'var(--color-on-accent-black)' : 'var(--color-text-secondary)',
                 cursor: 'pointer'
               }}
             >
@@ -506,7 +506,7 @@ export default function ResourcesPage() {
       {/* Resource Detail Drawer */}
       {selectedResourceDetail && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20, 20, 19, 0.55)', display: 'flex', justifyContent: 'flex-end', zIndex: 1100, backdropFilter: 'blur(2px)' }} onClick={() => setSelectedResourceDetail(null)}>
-          <div style={{ width: '480px', height: '100%', background: '#FFFFFF', borderLeft: '1px solid var(--color-border)', padding: '28px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
+          <div style={{ width: '480px', height: '100%', background: 'var(--color-surface)', borderLeft: '1px solid var(--color-border)', padding: '28px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--color-border)' }}>
               <div>
                 <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--color-accent)', letterSpacing: '0.08em' }}>

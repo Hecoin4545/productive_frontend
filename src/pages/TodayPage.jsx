@@ -116,7 +116,7 @@ export default function TodayPage() {
       />
 
       {loadError && (
-        <div style={{ background: '#FEF2F2', border: '1px solid #FCA5A5', color: '#991B1B', borderRadius: '6px', padding: '10px 14px', fontSize: '12px', fontFamily: 'var(--font-mono)', marginBottom: 'var(--space-4)' }}>
+        <div style={{ background: 'var(--color-danger-light)', border: '1px solid var(--color-danger-border)', color: 'var(--color-danger-text)', borderRadius: '6px', padding: '10px 14px', fontSize: '12px', fontFamily: 'var(--font-mono)', marginBottom: 'var(--space-4)' }}>
           Could not load your dashboard. Is the server running?
         </div>
       )}

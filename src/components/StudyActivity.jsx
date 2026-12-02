@@ -105,7 +105,7 @@ export default function StudyActivity({ sessions, onSessionDeleted }) {
                             borderRadius: '3px',
                             transition: 'color 0.15s, background 0.15s'
                           }}
-                          onMouseEnter={e => { e.currentTarget.style.color = '#DC2626'; e.currentTarget.style.background = '#FEE2E2'; }}
+                          onMouseEnter={e => { e.currentTarget.style.color = 'var(--color-danger)'; e.currentTarget.style.background = 'var(--color-danger-light)'; }}
                           onMouseLeave={e => { e.currentTarget.style.color = 'var(--color-text-tertiary)'; e.currentTarget.style.background = 'none'; }}
                         >
                           <Trash2 size={13} />

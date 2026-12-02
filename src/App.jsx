@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import { TimerProvider } from './context/TimerContext.jsx';
 import { PlanReminderProvider } from './context/PlanReminderContext.jsx';
 import AppLayout from './components/AppLayout.jsx';
@@ -37,35 +38,37 @@ function PublicRoute({ children }) {
 
 export default function App() {
   return (
-    <Router>
-      <AuthProvider>
-        <PlanReminderProvider>
-          <TimerProvider>
-            <Routes>
-              <Route path="/login" element={
-                <PublicRoute><LoginPage /></PublicRoute>
-              } />
-              <Route path="/register" element={
-                <PublicRoute><RegisterPage /></PublicRoute>
-              } />
-              <Route path="/" element={
-                <ProtectedRoute><AppLayout /></ProtectedRoute>
-              }>
-                <Route index element={<Navigate to="/today" replace />} />
-                <Route path="today" element={<TodayPage />} />
-                <Route path="learning" element={<LearningPage />} />
-                <Route path="learning/:id" element={<LearningPathDetailPage />} />
-                <Route path="calendar" element={<CalendarPage />} />
-                <Route path="plan" element={<PlanPage />} />
-                <Route path="resources" element={<ResourcesPage />} />
-                <Route path="timer" element={<TimerPage />} />
-                <Route path="analytics" element={<AnalyticsPage />} />
-              </Route>
-              <Route path="*" element={<Navigate to="/today" replace />} />
-            </Routes>
-          </TimerProvider>
-        </PlanReminderProvider>
-      </AuthProvider>
-    </Router>
+    <ThemeProvider>
+      <Router>
+        <AuthProvider>
+          <PlanReminderProvider>
+            <TimerProvider>
+              <Routes>
+                <Route path="/login" element={
+                  <PublicRoute><LoginPage /></PublicRoute>
+                } />
+                <Route path="/register" element={
+                  <PublicRoute><RegisterPage /></PublicRoute>
+                } />
+                <Route path="/" element={
+                  <ProtectedRoute><AppLayout /></ProtectedRoute>
+                }>
+                  <Route index element={<Navigate to="/today" replace />} />
+                  <Route path="today" element={<TodayPage />} />
+                  <Route path="learning" element={<LearningPage />} />
+                  <Route path="learning/:id" element={<LearningPathDetailPage />} />
+                  <Route path="calendar" element={<CalendarPage />} />
+                  <Route path="plan" element={<PlanPage />} />
+                  <Route path="resources" element={<ResourcesPage />} />
+                  <Route path="timer" element={<TimerPage />} />
+                  <Route path="analytics" element={<AnalyticsPage />} />
+                </Route>
+                <Route path="*" element={<Navigate to="/today" replace />} />
+              </Routes>
+            </TimerProvider>
+          </PlanReminderProvider>
+        </AuthProvider>
+      </Router>
+    </ThemeProvider>
   );
 }

@@ -43,7 +43,7 @@ export default function LearningProgress({ paths }) {
                   className="progress-fill"
                   style={{
                     width: `${Math.min(100, Math.max(5, path.progress || 0))}%`,
-                    backgroundColor: i === 0 ? '#E03E2D' : '#141413',
+                    backgroundColor: i === 0 ? 'var(--color-accent-red)' : 'var(--color-accent-black)',
                   }}
                 />
               </div>

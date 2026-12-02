@@ -105,7 +105,9 @@ export function TimerProvider({ children }) {
     moduleName: '',
     topicId: null,
     topicName: '',
-    task: ''
+    task: '',
+    notes: '',
+    accomplishments: ''
   });
   const [pomodoroConfig, setPomodoroConfig] = useState({
     focusMinutes: 25,
@@ -259,7 +261,8 @@ export function TimerProvider({ children }) {
       mode: currentMode,
       pomodoroConfig: currentMode === TIMER_MODES.POMODORO ? currentPomoConfig : undefined,
       pauseIntervals: currentPauseIntervals,
-      notes: currentConfig?.task ? `Target completed: ${currentConfig.task}` : 'Focus target completed',
+      notes: currentConfig?.notes || (currentConfig?.task ? `Target completed: ${currentConfig.task}` : 'Focus target completed'),
+      accomplishments: currentConfig?.accomplishments || '',
       date: currentStart ? new Date(currentStart).toISOString() : new Date().toISOString(),
       status: 'completed'
     };
@@ -323,7 +326,9 @@ export function TimerProvider({ children }) {
         moduleName: config.moduleName || '',
         topicId: config.topicId || null,
         topicName: config.topicName || '',
-        task: config.task || ''
+        task: config.task || '',
+        notes: config.notes || '',
+        accomplishments: config.accomplishments || ''
       });
     }
 
@@ -430,6 +435,10 @@ export function TimerProvider({ children }) {
     }));
   }, []);
 
+  const updateSessionMeta = useCallback((updates = {}) => {
+    setSessionConfig(prev => ({ ...prev, ...updates }));
+  }, []);
+
   // Display value: for countdown, show remaining; for stopwatch, show elapsed
   const displaySeconds = (() => {
     if (mode === TIMER_MODES.STOPWATCH) return elapsed;
@@ -472,6 +481,7 @@ export function TimerProvider({ children }) {
     setMode,
     setTargetDuration,
     setSessionConfig,
+    updateSessionMeta,
     setPomodoroConfig,
 
     // Constants

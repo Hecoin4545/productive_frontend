@@ -1,10 +1,11 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import {
   LayoutDashboard, BookOpen, CalendarDays, Compass,
   FolderOpen, Timer, BarChart3, LogOut,
-  PanelLeftClose, PanelLeft, Search, Check, Sparkles
+  PanelLeftClose, PanelLeft, Search, Check, Sparkles, Sun, Moon
 } from 'lucide-react';
 import { getLearningPaths } from '../services/api';
 
@@ -20,6 +21,7 @@ const navItems = [
 
 export default function Sidebar({ isCollapsed, onToggleCollapse }) {
   const { user, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [paths, setPaths] = useState([]);
   const [focusProtocol, setFocusProtocol] = useState(() => {
@@ -145,7 +147,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse }) {
                       className="sidebar-focus-fill"
                       style={{
                         width: `${Math.min(100, Math.max(8, path.progress || 0))}%`,
-                        backgroundColor: idx === 0 ? '#E03E2D' : '#141413'
+                        backgroundColor: idx === 0 ? 'var(--color-accent-red)' : 'var(--color-accent-black)'
                       }}
                     />
                   </div>
@@ -158,18 +160,43 @@ export default function Sidebar({ isCollapsed, onToggleCollapse }) {
 
       {/* Sidebar Footer */}
       <div className="sidebar-footer">
-        {!isCollapsed && (
-          <div className="sidebar-protocol-toggle-row">
-            <span className="sidebar-protocol-label">FOCUS PROTOCOL</span>
-            <button
-              type="button"
-              className={`sidebar-switch ${focusProtocol ? 'checked' : ''}`}
-              onClick={toggleFocusProtocol}
-              aria-label="Toggle focus protocol"
-            >
-              <span className="sidebar-switch-handle" />
-            </button>
-          </div>
+        {!isCollapsed ? (
+          <>
+            <div className="sidebar-protocol-toggle-row">
+              <span className="sidebar-protocol-label">THEME MODE</span>
+              <button
+                type="button"
+                className="sidebar-theme-btn"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+                title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+              >
+                {isDark ? <Sun size={12} /> : <Moon size={12} />}
+                <span>{isDark ? 'DARK' : 'LIGHT'}</span>
+              </button>
+            </div>
+            <div className="sidebar-protocol-toggle-row">
+              <span className="sidebar-protocol-label">FOCUS PROTOCOL</span>
+              <button
+                type="button"
+                className={`sidebar-switch ${focusProtocol ? 'checked' : ''}`}
+                onClick={toggleFocusProtocol}
+                aria-label="Toggle focus protocol"
+              >
+                <span className="sidebar-switch-handle" />
+              </button>
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            className="sidebar-theme-icon-btn"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+            title={`Switch to ${isDark ? 'light' : 'dark'} mode`}
+          >
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
         )}
 
         <div

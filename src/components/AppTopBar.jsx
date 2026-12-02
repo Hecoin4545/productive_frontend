@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { useTimer } from '../context/TimerContext.jsx';
 import { usePlanReminders } from '../context/PlanReminderContext.jsx';
 import { CATEGORY_META } from '../data/planTemplates.js';
 import { formatMinutesShort } from '../utils/planReminders.js';
 import {
-  Bell, BellRing, Clock, ArrowRight, CheckCircle2, Circle, Sparkles
+  Bell, BellRing, Clock, ArrowRight, CheckCircle2, Circle, Sparkles, Sun, Moon
 } from 'lucide-react';
 
 const ROUTE_LABELS = {
@@ -27,6 +28,7 @@ function formatSeconds(secs) {
 
 export default function AppTopBar({ isCollapsed, onToggleCollapse }) {
   const { user } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const { isActive, isRunning, displaySeconds } = useTimer();
   const {
     planSummaries,
@@ -105,6 +107,18 @@ export default function AppTopBar({ isCollapsed, onToggleCollapse }) {
             <span>00:00 Idle</span>
           </button>
         )}
+
+        {/* Light / Dark Mode Toggle */}
+        <button
+          type="button"
+          className="topbar-theme-btn"
+          onClick={toggleTheme}
+          title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        >
+          {isDark ? <Sun size={13} /> : <Moon size={13} />}
+          <span>{isDark ? 'LIGHT' : 'DARK'}</span>
+        </button>
 
         {/* Mission Reminder Bell */}
         <div className="topbar-bell-wrap" ref={bellRef}>

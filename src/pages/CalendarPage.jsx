@@ -382,7 +382,7 @@ export default function CalendarPage() {
                   border: 'none',
                   borderRight: m !== 'month' ? '1px solid var(--color-border)' : 'none',
                   background: view === m ? 'var(--color-text-primary)' : 'transparent',
-                  color: view === m ? '#FFFFFF' : 'var(--color-text-secondary)',
+                  color: view === m ? 'var(--color-on-accent-black)' : 'var(--color-text-secondary)',
                   cursor: 'pointer'
                 }}
               >
@@ -675,7 +675,7 @@ export default function CalendarPage() {
                           padding: '6px',
                           borderRight: cellDate.getDay() === 6 ? 'none' : '1px solid var(--color-border)',
                           borderBottom: cellIndex < 35 ? '1px solid var(--color-border)' : 'none',
-                          background: inMonth ? (isToday ? 'rgba(224, 62, 45, 0.03)' : '#FFFFFF') : 'var(--color-bg-subtle)',
+                          background: inMonth ? (isToday ? 'rgba(224, 62, 45, 0.06)' : 'var(--color-surface)') : 'var(--color-bg-subtle)',
                           cursor: 'pointer'
                         }}
                         onClick={() => { setCurrentDate(cellDate); setView('day'); }}
@@ -776,7 +776,7 @@ export default function CalendarPage() {
 
       {/* Floating Notice */}
       {notice && (
-        <div style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', background: 'var(--color-text-primary)', color: '#FFFFFF', padding: '8px 16px', borderRadius: '4px', fontSize: '12px', fontFamily: 'var(--font-mono)', zIndex: 1100, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
+        <div style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', background: 'var(--color-text-primary)', color: 'var(--color-on-accent-black)', padding: '8px 16px', borderRadius: '4px', fontSize: '12px', fontFamily: 'var(--font-mono)', zIndex: 1100, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
           {notice}
         </div>
       )}
@@ -838,9 +838,9 @@ export default function CalendarPage() {
                         cursor: 'pointer',
                         border: (taskForm.priority || 'medium') === p ? '1.5px solid var(--color-accent)' : '1px solid var(--color-border)',
                         background: (taskForm.priority || 'medium') === p 
-                          ? (p === 'high' ? '#FEECE9' : p === 'medium' ? '#FFFBEB' : '#ECFDF5') 
+                          ? (p === 'high' ? 'var(--color-accent-red-bg)' : p === 'medium' ? 'var(--color-warning-light)' : 'var(--color-success-light)') 
                           : 'var(--color-bg-subtle)',
-                        color: p === 'high' ? 'var(--color-accent-red, #DC2626)' : p === 'medium' ? '#B45309' : '#047857'
+                        color: p === 'high' ? 'var(--color-accent-red)' : p === 'medium' ? 'var(--color-warning-text)' : 'var(--color-success-text)'
                       }}
                     >
                       {p}

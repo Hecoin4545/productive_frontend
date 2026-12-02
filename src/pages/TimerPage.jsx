@@ -71,7 +71,7 @@ export default function TimerPage() {
     timerState, mode, displaySeconds, isActive, isRunning, isPaused,
     isTimerComplete, isBreak, sessionConfig, pomodoroConfig, elapsed, targetDuration,
     startTimer, pauseTimer, resumeTimer, stopTimer, resetTimer,
-    setMode, setTargetDuration, setSessionConfig, setPomodoroConfig,
+    setMode, setTargetDuration, setSessionConfig, updateSessionMeta, setPomodoroConfig,
     summaryOpen, setSummaryOpen,
     TIMER_MODES, TIMER_STATES, POMODORO_PRESETS
   } = timer;
@@ -152,6 +152,11 @@ export default function TimerPage() {
       }
     }
   };
+
+  // Live in-session notes modal (does NOT stop the running timer)
+  const [showLiveNotesModal, setShowLiveNotesModal] = useState(false);
+  const [liveNotesDraft, setLiveNotesDraft] = useState('');
+  const [liveAccomplishmentsDraft, setLiveAccomplishmentsDraft] = useState('');
 
   // Completion modal
   const [showCompletion, setShowCompletion] = useState(false);
@@ -490,19 +495,38 @@ export default function TimerPage() {
     startTimer(config);
   };
 
+  const handleOpenLiveNotes = () => {
+    setLiveNotesDraft(sessionConfig?.notes || '');
+    setLiveAccomplishmentsDraft(sessionConfig?.accomplishments || '');
+    setShowLiveNotesModal(true);
+  };
+
+  const handleSaveLiveNotes = (e) => {
+    if (e) e.preventDefault();
+    updateSessionMeta({
+      notes: liveNotesDraft.trim(),
+      accomplishments: liveAccomplishmentsDraft.trim()
+    });
+    setShowLiveNotesModal(false);
+    setDispatchNotice('Notes saved — study timer is still running.');
+    setTimeout(() => setDispatchNotice(''), 3000);
+  };
+
   const handleStop = () => {
     const result = stopTimer();
+    setShowLiveNotesModal(false);
     setCompletionData(result);
     setShowCompletion(true);
     setSummaryOpen(true);
-    setAccomplishments('');
+    setAccomplishments(result?.accomplishments || '');
     setLearned('');
     setProblemsCompleted(0);
-    setSessionNotes('');
+    setSessionNotes(result?.notes || '');
   };
 
   const handleQuickSaveAndClose = async () => {
     const result = stopTimer();
+    setShowLiveNotesModal(false);
     setSaving(true);
     try {
       const safeDuration = Number(result?.duration) || 0;
@@ -519,7 +543,8 @@ export default function TimerPage() {
         mode: result?.mode || 'stopwatch',
         pomodoroConfig: result?.pomodoroConfig || undefined,
         pauseIntervals: result?.pauseIntervals || [],
-        notes: result?.task ? `Completed: ${result.task}` : 'Focus session completed',
+        notes: result?.notes || (result?.task ? `Completed: ${result.task}` : 'Focus session completed'),
+        accomplishments: result?.accomplishments || '',
         date: result?.startTime || new Date().toISOString(),
         status: 'completed'
       });
@@ -541,6 +566,7 @@ export default function TimerPage() {
   const handleDiscardAccidentalSession = () => {
     if (window.confirm('Discard this active timer session? Use this if you turned on the timer by mistake. No time will be recorded.')) {
       resetTimer();
+      setShowLiveNotesModal(false);
       setShowCompletion(false);
       setSummaryOpen(false);
       setCompletionData(null);
@@ -716,12 +742,16 @@ export default function TimerPage() {
           </button>
 
           <button 
+            type="button"
             className="btn btn-secondary" 
             style={{ padding: '12px 18px', fontSize: '13px' }}
-            onClick={handleStop}
-            title="Add notes, accomplishments, and log session"
+            onClick={handleOpenLiveNotes}
+            title="Add notes while keeping your study timer running"
           >
-            <FileText size={14} /> Add Notes
+            <FileText size={14} /> {(sessionConfig?.notes || sessionConfig?.accomplishments) ? 'Edit Notes' : 'Add Notes'}
+            {(sessionConfig?.notes || sessionConfig?.accomplishments) && (
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--color-accent)', display: 'inline-block' }} />
+            )}
           </button>
 
           <button 
@@ -734,39 +764,125 @@ export default function TimerPage() {
           </button>
         </div>
 
-        {/* Completion Modal */}
-        {showCompletion && completionData && (
-          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(20, 20, 19, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, backdropFilter: 'blur(2px)' }} onClick={handleDiscard}>
-            <div className="mx-card" style={{ width: '450px', padding: '26px', border: '1px solid var(--color-border)', boxShadow: '0 12px 32px rgba(0,0,0,0.18)' }} onClick={e => e.stopPropagation()}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--color-border)' }}>
+        {/* Live In-Session Notes Modal (timer continues running!) */}
+        {showLiveNotesModal && (
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'rgba(10, 10, 9, 0.6)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10000,
+              backdropFilter: 'blur(3px)',
+              padding: '16px'
+            }}
+            onClick={() => setShowLiveNotesModal(false)}
+          >
+            <form
+              className="mx-card"
+              style={{
+                width: '100%',
+                maxWidth: '480px',
+                padding: '24px',
+                border: '1px solid var(--color-border)',
+                boxShadow: '0 16px 40px rgba(0,0,0,0.24)'
+              }}
+              onClick={e => e.stopPropagation()}
+              onSubmit={handleSaveLiveNotes}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', paddingBottom: '12px', borderBottom: '1px solid var(--color-border)', gap: '12px' }}>
                 <div>
-                  <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--color-accent)' }}>■ SESSION DEBRIEF</span>
-                  <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '2px 0 0 0' }}>Log Completed Sprint</h3>
+                  <span style={{ fontSize: '10px', fontFamily: 'var(--font-mono)', color: 'var(--color-accent)', fontWeight: 700, letterSpacing: '0.06em' }}>
+                    ■ LIVE SESSION NOTES
+                  </span>
+                  <h3 style={{ fontSize: '17px', fontWeight: 700, margin: '3px 0 0 0', color: 'var(--color-text-primary)' }}>
+                    Add Notes Without Stopping
+                  </h3>
                 </div>
-                <span className="telemetry-tag">{formatDuration(completionData.duration)}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    className="telemetry-tag"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      color: isRunning ? 'var(--color-accent)' : 'var(--color-warning)'
+                    }}
+                  >
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: isRunning ? 'var(--color-accent)' : 'var(--color-warning)' }} />
+                    {isPaused ? 'PAUSED' : 'RUNNING'} · {formatTime(displaySeconds)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowLiveNotesModal(false)}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)', padding: '2px' }}
+                    aria-label="Close notes modal"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
-                  <label className="form-label" style={{ fontSize: '11px', fontFamily: 'var(--font-mono)' }}>WHAT DID YOU ACCOMPLISH?</label>
-                  <textarea 
-                    value={accomplishments} 
-                    onChange={e => setAccomplishments(e.target.value)}
-                    placeholder="Summary of problems solved, chapters read, or implementations completed..."
-                    rows={3}
+                  <label className="form-label" style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', display: 'block', marginBottom: '6px', color: 'var(--color-text-secondary)' }}>
+                    SESSION NOTES &amp; OBSERVATIONS
+                  </label>
+                  <textarea
+                    value={liveNotesDraft}
+                    onChange={e => setLiveNotesDraft(e.target.value)}
+                    placeholder="Jot down key takeaways, edge cases, formulas, or thoughts as you study..."
+                    rows={4}
                     className="form-input"
-                    style={{ fontSize: '12px' }}
+                    style={{ width: '100%', fontSize: '13px', lineHeight: 1.5, resize: 'vertical' }}
+                    autoFocus
                   />
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-                  <button className="btn btn-secondary" onClick={handleDiscard}>Discard</button>
-                  <button className="btn btn-primary" onClick={handleSaveSession} disabled={saving}>
-                    {saving ? 'Saving...' : 'Save & Exit'}
-                  </button>
+                <div>
+                  <label className="form-label" style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', display: 'block', marginBottom: '6px', color: 'var(--color-text-secondary)' }}>
+                    WHAT YOU&apos;VE ACCOMPLISHED SO FAR (OPTIONAL)
+                  </label>
+                  <textarea
+                    value={liveAccomplishmentsDraft}
+                    onChange={e => setLiveAccomplishmentsDraft(e.target.value)}
+                    placeholder="e.g. Solved 3 DP problems, finished section 4..."
+                    rows={2}
+                    className="form-input"
+                    style={{ width: '100%', fontSize: '13px', lineHeight: 1.5, resize: 'vertical' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
+                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--color-text-tertiary)' }}>
+                    Timer stays active in the background
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setShowLiveNotesModal(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn btn-primary">
+                      Save Notes
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            </form>
+          </div>
+        )}
+
+        {dispatchNotice && (
+          <div style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', background: 'var(--color-accent-black)', color: 'var(--color-on-accent-black, #FFFFFF)', padding: '8px 16px', borderRadius: '4px', fontSize: '12px', fontFamily: 'var(--font-mono)', zIndex: 10001, boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>
+            {dispatchNotice}
           </div>
         )}
       </div>
@@ -786,13 +902,13 @@ export default function TimerPage() {
             <div style={{ display: 'inline-flex', border: '1px solid var(--color-border)', borderRadius: '4px', overflow: 'hidden' }}>
               <button 
                 onClick={() => { setSetupMode(TIMER_MODES.POMODORO); setSelectedPreset(0); }}
-                style={{ padding: '6px 12px', fontSize: '11px', fontFamily: 'var(--font-mono)', border: 'none', borderRight: '1px solid var(--color-border)', background: setupMode === TIMER_MODES.POMODORO ? 'var(--color-text-primary)' : 'transparent', color: setupMode === TIMER_MODES.POMODORO ? '#FFFFFF' : 'var(--color-text-secondary)', cursor: 'pointer' }}
+                style={{ padding: '6px 12px', fontSize: '11px', fontFamily: 'var(--font-mono)', border: 'none', borderRight: '1px solid var(--color-border)', background: setupMode === TIMER_MODES.POMODORO ? 'var(--color-text-primary)' : 'transparent', color: setupMode === TIMER_MODES.POMODORO ? 'var(--color-on-accent-black)' : 'var(--color-text-secondary)', cursor: 'pointer' }}
               >
                 Pomodoro [25/5]
               </button>
               <button 
                 onClick={() => { setSetupMode(TIMER_MODES.STOPWATCH); }}
-                style={{ padding: '6px 12px', fontSize: '11px', fontFamily: 'var(--font-mono)', border: 'none', borderRight: '1px solid var(--color-border)', background: setupMode === TIMER_MODES.STOPWATCH ? 'var(--color-text-primary)' : 'transparent', color: setupMode === TIMER_MODES.STOPWATCH ? '#FFFFFF' : 'var(--color-text-secondary)', cursor: 'pointer' }}
+                style={{ padding: '6px 12px', fontSize: '11px', fontFamily: 'var(--font-mono)', border: 'none', borderRight: '1px solid var(--color-border)', background: setupMode === TIMER_MODES.STOPWATCH ? 'var(--color-text-primary)' : 'transparent', color: setupMode === TIMER_MODES.STOPWATCH ? 'var(--color-on-accent-black)' : 'var(--color-text-secondary)', cursor: 'pointer' }}
               >
                 Stopwatch
               </button>
@@ -1001,7 +1117,7 @@ export default function TimerPage() {
                             borderRadius: '3px',
                             transition: 'color 0.15s, background 0.15s'
                           }}
-                          onMouseEnter={e => { e.currentTarget.style.color = '#DC2626'; e.currentTarget.style.background = '#FEE2E2'; }}
+                          onMouseEnter={e => { e.currentTarget.style.color = 'var(--color-danger)'; e.currentTarget.style.background = 'var(--color-danger-light)'; }}
                           onMouseLeave={e => { e.currentTarget.style.color = 'var(--color-text-tertiary)'; e.currentTarget.style.background = 'none'; }}
                         >
                           <Trash2 size={13} />
@@ -1192,7 +1308,7 @@ export default function TimerPage() {
                           fontSize: '10px',
                           fontFamily: 'var(--font-mono)',
                           background: (customHours === 0 && customMinutes === mins && setupMode === TIMER_MODES.CUSTOM) ? 'var(--color-text-primary)' : 'var(--color-bg-subtle)',
-                          color: (customHours === 0 && customMinutes === mins && setupMode === TIMER_MODES.CUSTOM) ? '#FFFFFF' : 'var(--color-text-secondary)',
+                          color: (customHours === 0 && customMinutes === mins && setupMode === TIMER_MODES.CUSTOM) ? 'var(--color-on-accent-black)' : 'var(--color-text-secondary)',
                           border: '1px solid var(--color-border)',
                           borderRadius: '2px',
                           cursor: 'pointer'
@@ -1316,7 +1432,7 @@ export default function TimerPage() {
 
       {/* Floating Notice */}
       {dispatchNotice && (
-        <div style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', background: 'var(--color-text-primary)', color: '#FFFFFF', padding: '8px 16px', borderRadius: '4px', fontSize: '12px', fontFamily: 'var(--font-mono)', zIndex: 1100, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
+        <div style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', background: 'var(--color-text-primary)', color: 'var(--color-on-accent-black)', padding: '8px 16px', borderRadius: '4px', fontSize: '12px', fontFamily: 'var(--font-mono)', zIndex: 1100, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}>
           {dispatchNotice}
         </div>
       )}
@@ -1334,7 +1450,7 @@ export default function TimerPage() {
                   {dispatchTab === 'plan' ? 'Plan Focus Dispatch' : 'Log Offline Session'}
                 </h3>
               </div>
-              <button onClick={() => setShowManual(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={16} /></button>
+              <button onClick={() => setShowManual(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-secondary)' }}><X size={16} /></button>
             </div>
 
             {/* Mode Switch Tabs */}
@@ -1351,7 +1467,7 @@ export default function TimerPage() {
                   borderRadius: '3px',
                   cursor: 'pointer',
                   background: dispatchTab === 'plan' ? 'var(--color-text-primary)' : 'transparent',
-                  color: dispatchTab === 'plan' ? '#FFFFFF' : 'var(--color-text-secondary)'
+                  color: dispatchTab === 'plan' ? 'var(--color-on-accent-black)' : 'var(--color-text-secondary)'
                 }}
               >
                 Plan Dispatch
@@ -1368,7 +1484,7 @@ export default function TimerPage() {
                   borderRadius: '3px',
                   cursor: 'pointer',
                   background: dispatchTab === 'offline' ? 'var(--color-text-primary)' : 'transparent',
-                  color: dispatchTab === 'offline' ? '#FFFFFF' : 'var(--color-text-secondary)'
+                  color: dispatchTab === 'offline' ? 'var(--color-on-accent-black)' : 'var(--color-text-secondary)'
                 }}
               >
                 Log Offline
@@ -1423,9 +1539,9 @@ export default function TimerPage() {
                           cursor: 'pointer',
                           border: planDispatchForm.priority === p ? '1.5px solid var(--color-accent)' : '1px solid var(--color-border)',
                           background: planDispatchForm.priority === p 
-                            ? (p === 'high' ? '#FEECE9' : p === 'medium' ? '#FFFBEB' : '#ECFDF5') 
+                            ? (p === 'high' ? 'var(--color-accent-red-bg)' : p === 'medium' ? 'var(--color-warning-light)' : 'var(--color-success-light)') 
                             : 'var(--color-bg-subtle)',
-                          color: p === 'high' ? 'var(--color-accent-red, #DC2626)' : p === 'medium' ? '#B45309' : '#047857'
+                          color: p === 'high' ? 'var(--color-accent-red)' : p === 'medium' ? 'var(--color-warning-text)' : 'var(--color-success-text)'
                         }}
                       >
                         {p}
