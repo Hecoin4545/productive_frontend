@@ -1,15 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useTimer } from '../context/TimerContext.jsx';
+import { formatTimerTime } from '../utils/formatTimerTime.js';
 import { Pause, Play, Timer, ExternalLink, Trash2 } from 'lucide-react';
-
-function formatTime(totalSeconds) {
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  const pad = (n) => String(n).padStart(2, '0');
-  if (h > 0) return `${pad(h)}:${pad(m)}:${pad(s)}`;
-  return `${pad(m)}:${pad(s)}`;
-}
 
 export default function GlobalTimerWidget() {
   const { isActive, isRunning, isPaused, displaySeconds, sessionConfig, pauseTimer, resumeTimer, resetTimer } = useTimer();
@@ -33,7 +25,7 @@ export default function GlobalTimerWidget() {
       </div>
 
       <div className="global-timer-time-display">
-        {formatTime(displaySeconds)}
+        {formatTimerTime(displaySeconds)}
       </div>
 
       <div className="global-timer-topic-pill">

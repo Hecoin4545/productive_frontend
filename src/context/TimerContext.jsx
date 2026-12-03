@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { createStudySession } from '../services/api.js';
+import { formatTimerTime } from '../utils/formatTimerTime.js';
 
 const TimerContext = createContext(null);
 
@@ -121,6 +122,7 @@ export function TimerProvider({ children }) {
   const intervalRef = useRef(null);
   const completeSoundRef = useRef(false);
   const autoFinishedRef = useRef(false);
+  const originalTitleRef = useRef('');
 
   const sessionConfigRef = useRef(sessionConfig);
   sessionConfigRef.current = sessionConfig;
@@ -302,6 +304,9 @@ export function TimerProvider({ children }) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
+      if (timerState === TIMER_STATES.PAUSED) {
+        setElapsed(calculateElapsed());
+      }
     }
   }, [timerState, calculateElapsed, mode, targetDuration, autoFinishTimer]);
 
@@ -450,6 +455,21 @@ export function TimerProvider({ children }) {
   const isRunning = timerState === TIMER_STATES.RUNNING;
   const isPaused = timerState === TIMER_STATES.PAUSED;
   const isTimerComplete = (mode !== TIMER_MODES.STOPWATCH) && targetDuration > 0 && elapsed >= targetDuration;
+
+  useEffect(() => {
+    const originalTitle = document.title;
+    originalTitleRef.current = originalTitle;
+    return () => {
+      document.title = originalTitle;
+    };
+  }, []);
+
+  useEffect(() => {
+    const originalTitle = originalTitleRef.current;
+    document.title = isActive
+      ? `${formatTimerTime(displaySeconds)}${isPaused ? ' (Paused)' : ''} | ${originalTitle}`
+      : originalTitle;
+  }, [displaySeconds, isActive, isPaused]);
 
   const value = {
     // State
