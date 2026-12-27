@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import {
-  LayoutDashboard, BookOpen, CalendarDays, Compass,
+  LayoutDashboard, BookOpen, CalendarDays, Compass, Trophy,
   FolderOpen, Timer, BarChart3, LogOut,
   PanelLeftClose, PanelLeft, Search, Check, Sparkles, Sun, Moon
 } from 'lucide-react';
@@ -14,12 +14,13 @@ const navItems = [
   { to: '/learning', label: 'Learning Paths', icon: BookOpen, badgeKey: 'pathsCount' },
   { to: '/calendar', label: 'Calendar & Schedule', icon: CalendarDays },
   { to: '/plan', label: 'Plan', icon: Compass },
+  { to: '/hackathons', label: 'Hackathons', icon: Trophy },
   { to: '/resources', label: 'Resources Vault', icon: FolderOpen },
   { to: '/timer', label: 'Study Timer', icon: Timer },
   { to: '/analytics', label: 'Telemetry & Analytics', icon: BarChart3 },
 ];
 
-export default function Sidebar({ isCollapsed, onToggleCollapse }) {
+export default function Sidebar({ isCollapsed, onToggleCollapse, menuOpen }) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -55,7 +56,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse }) {
   };
 
   return (
-    <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+    <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${menuOpen ? 'open' : ''}`}>
       {/* Sidebar Header */}
       <div className="sidebar-header">
         {!isCollapsed && (
@@ -106,6 +107,7 @@ export default function Sidebar({ isCollapsed, onToggleCollapse }) {
           <NavLink
             key={item.to}
             to={item.to}
+            onClick={menuOpen ? onToggleCollapse : undefined}
             title={isCollapsed ? item.label : undefined}
             className={({ isActive }) =>
               `sidebar-nav-item ${isActive ? 'active' : ''}`

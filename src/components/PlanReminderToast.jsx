@@ -23,7 +23,7 @@ export default function PlanReminderToast() {
         const cat = CATEGORY_META[plan.category] || CATEGORY_META.other;
         const isTimeline = reason === 'timeline' || analysis.isTimelineNear;
         const visiblePrep = analysis.pendingPrep.slice(0, 3);
-        const visiblePhases = analysis.pendingPhases.slice(0, 2);
+        const visiblePhases = alert.phaseKey ? analysis.pendingPhases.filter(p => p.phaseKey === alert.phaseKey) : analysis.pendingPhases.slice(0, 2);
         const hiddenCount = Math.max(0, (analysis.pendingPrep.length - visiblePrep.length) + (analysis.pendingPhases.length - visiblePhases.length));
 
         return (
@@ -60,7 +60,7 @@ export default function PlanReminderToast() {
             {(visiblePhases.length > 0 || visiblePrep.length > 0) && (
               <div className="plan-reminder-items">
                 {visiblePhases.map(ph => {
-                  const mins = Math.round((ph.startDt - new Date()) / 60000);
+                  const mins = Math.round(((alert.phaseKey ? ph.endDt : ph.startDt) - new Date()) / 60000);
                   return (
                     <button
                       key={`ph-${ph.index}`}
@@ -71,7 +71,7 @@ export default function PlanReminderToast() {
                     >
                       <Circle size={12} />
                       <span className="plan-reminder-item-text">
-                        <strong>{ph.startTime}</strong> · {ph.title}
+                        <strong>{alert.phaseKey ? ph.endTime : ph.startTime}</strong> · {ph.title}
                       </span>
                       <span className="plan-reminder-item-tag">
                         {mins > 0 ? `in ${formatMinutesShort(mins)}` : 'NOW'}
@@ -120,7 +120,7 @@ export default function PlanReminderToast() {
                 className="plan-reminder-open-btn"
                 onClick={() => {
                   dismissAlert(plan._id);
-                  navigate(`/plan?event=${plan._id}`);
+                  navigate(plan.category === 'hackathon' ? `/hackathons/${plan._id}` : `/plan?event=${plan._id}`);
                 }}
               >
                 Open Plan <ArrowRight size={11} />

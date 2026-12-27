@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Clock,
   ExternalLink, CheckCircle2, Circle, Users, Code2, Target,
@@ -65,6 +65,7 @@ export default function PlanPage() {
   const [searchParams] = useSearchParams();
   const {
     planSummaries,
+    togglePrepItem, togglePhaseItem,
     desktopPermission,
     requestDesktopPermission,
     triggerManualCheck,
@@ -203,7 +204,9 @@ export default function PlanPage() {
 
   const handleDeletePlan = async (plan) => {
     if (!plan) return;
-    if (!window.confirm(`Delete "${plan.title}" and its entire schedule?`)) return;
+    if (!window.confirm(plan.category === 'hackathon'
+      ? `Delete "${plan.title}" and all tasks, discussions and files for everyone on this team?`
+      : `Delete "${plan.title}" and its entire schedule?`)) return;
     try {
       await deletePlan(plan._id);
       setPlans(prev => {
@@ -237,6 +240,7 @@ export default function PlanPage() {
   };
 
   const handleTogglePhaseDone = async (plan, phaseIdx) => {
+    if (plan.category === 'hackathon') return togglePhaseItem(plan, phaseIdx);
     const nextSchedule = (plan.schedule || []).map((ph, idx) =>
       idx === phaseIdx ? { ...ph, completed: !ph.completed } : ph
     );
@@ -254,6 +258,7 @@ export default function PlanPage() {
   };
 
   const handleTogglePrepDone = async (plan, prepIdx) => {
+    if (plan.category === 'hackathon') return togglePrepItem(plan, prepIdx);
     const nextPrep = (plan.prepChecklist || []).map((item, idx) =>
       idx === prepIdx ? { ...item, done: !item.done } : item
     );
@@ -414,19 +419,11 @@ export default function PlanPage() {
       const endDt = new Date(ey, em - 1, ed);
       const totalDays = Math.max(1, Math.round((endDt - startDt) / 86400000) + 1);
 
-      let dayIndex = 1;
-      const cursor = new Date(startDt);
-      while (cursor <= endDt && dayIndex <= 31) {
-        const key = toDateKey(cursor);
-        if (map[key]) {
-          map[key].push({
-            plan,
-            dayIndex,
-            totalDays
-          });
-        }
-        cursor.setDate(cursor.getDate() + 1);
-        dayIndex += 1;
+      for (const { date } of monthCells) {
+        const key = toDateKey(date);
+        const round = plan.schedule?.find(p => (p.endDate || p.date) === key);
+        if (!round && (key < startKey || key > endKey)) continue;
+        map[key].push({ plan, dayIndex: Math.round((date - startDt) / 86400000) + 1, totalDays, round });
       }
     }
     return map;
@@ -483,6 +480,7 @@ export default function PlanPage() {
         subtitle="Schedule hackathons, DSA sprints, and competitive programming contests with full multi-phase timelines, team rosters, and readiness checklists."
         actions={
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <Link className="btn btn-secondary" to="/hackathons">Hackathon teams</Link>
             <button
               type="button"
               className="btn btn-secondary"
@@ -739,7 +737,7 @@ export default function PlanPage() {
                     </div>
 
                     <div className="plan-cal-events">
-                      {visible.map(({ plan, dayIndex, totalDays }) => {
+                      {visible.map(({ plan, dayIndex, totalDays, round }) => {
                         const cat = CATEGORY_META[plan.category] || CATEGORY_META.other;
                         const isActivePlan = selectedPlan?._id === plan._id;
                         return (
@@ -758,9 +756,9 @@ export default function PlanPage() {
                             title={`${plan.title} (${plan.startTime || '09:00'})`}
                           >
                             <span className="plan-cal-pill-time" style={{ color: cat.color }}>
-                              {totalDays > 1 ? `D${dayIndex}` : (plan.startTime || '09:00')}
+                              {round ? round.endTime : totalDays > 1 ? `D${dayIndex}` : (plan.startTime || '09:00')}
                             </span>
-                            <span className="plan-cal-pill-title">{plan.title}</span>
+                            <span className="plan-cal-pill-title">{plan.title}{round && ' · ' + round.title}</span>
                           </div>
                         );
                       })}
@@ -991,6 +989,7 @@ function MissionInspector({
             value={plan.status || 'planned'}
             onChange={(e) => onStatusChange(plan, e.target.value)}
             aria-label="Event status"
+            disabled={plan.isOwner === false}
           >
             <option value="planned">PLANNED</option>
             <option value="registered">REGISTERED</option>
@@ -1003,6 +1002,7 @@ function MissionInspector({
 
       {/* Title & Venue */}
       <h3 className="plan-inspector-title">{plan.title}</h3>
+      {plan.category === 'hackathon' && <Link className="btn btn-primary" to={'/hackathons/' + plan._id}><Users size={14}/> Team workspace</Link>}
       <div className="plan-inspector-meta-row">
         {plan.platformOrVenue && (
           <span><MapPin size={12} /> {plan.platformOrVenue}</span>
@@ -1124,6 +1124,7 @@ function MissionInspector({
             type="button"
             className="plan-inline-link-btn"
             onClick={onEdit}
+            hidden={plan.isOwner === false}
           >
             Edit Schedule
           </button>
@@ -1155,7 +1156,7 @@ function MissionInspector({
                   <div className="plan-timeline-content">
                     <div className="plan-timeline-top">
                       <span className="plan-timeline-time">
-                        {ph.date ? `${ph.date.slice(5)} ` : ''}{ph.startTime}–{ph.endTime}
+                        {ph.date ? `${ph.date.slice(5)} ` : ''}{ph.startTime}–{ph.endDate && ph.endDate !== ph.date ? ph.endDate.slice(5) + ' ' : ''}{ph.endTime}
                       </span>
                       <span className="plan-phase-pill" style={{ color: pMeta.color, borderColor: `${pMeta.color}40` }}>
                         {pMeta.label}
@@ -1262,7 +1263,7 @@ function MissionInspector({
         >
           <ListTodo size={13} /> {syncingTodos ? 'SYNCING...' : 'SYNC TO TODOS'}
         </button>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: plan.isOwner === false ? 'none' : 'flex', gap: '8px' }}>
           <button type="button" className="btn btn-secondary" onClick={onDelete} style={{ color: '#E03E2D' }}>
             <Trash2 size={13} />
           </button>
@@ -1310,12 +1311,13 @@ function AgendaCard({ plan, onInspect, onEdit, onDelete, onTogglePhase }) {
           <button type="button" className="btn btn-secondary btn-sm" onClick={onInspect}>
             <CalendarIcon size={12} /> Open in Calendar
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}>
+          {plan.category === 'hackathon' && <Link className="btn btn-secondary btn-sm" to={'/hackathons/' + plan._id}>Team workspace</Link>}
+          {plan.isOwner !== false && <><button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}>
             <Edit3 size={12} /> Edit
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onDelete} style={{ color: '#E03E2D' }}>
             <Trash2 size={12} />
-          </button>
+          </button></>}
         </div>
       </div>
 

@@ -7,7 +7,7 @@ import { usePlanReminders } from '../context/PlanReminderContext.jsx';
 import { CATEGORY_META } from '../data/planTemplates.js';
 import { formatMinutesShort } from '../utils/planReminders.js';
 import {
-  Bell, BellRing, Clock, ArrowRight, CheckCircle2, Circle, Sparkles, Sun, Moon
+  Bell, BellRing, Clock, ArrowRight, CheckCircle2, Circle, Sparkles, Sun, Moon, Menu
 } from 'lucide-react';
 
 const ROUTE_LABELS = {
@@ -15,6 +15,7 @@ const ROUTE_LABELS = {
   '/learning': 'Learning Paths',
   '/calendar': 'Calendar & Schedule',
   '/plan': 'Competition & Event Plan',
+  '/hackathons': 'Hackathons',
   '/resources': 'Knowledge Vault',
   '/timer': 'Study Timer & Focus',
   '/analytics': 'Telemetry & Insights'
@@ -65,12 +66,13 @@ export default function AppTopBar({ isCollapsed, onToggleCollapse }) {
     };
   }, [bellOpen]);
 
-  const currentLabel = ROUTE_LABELS[pathname] || (pathname.startsWith('/learning/') ? 'Curriculum Roadmap' : 'Workspace');
+  const currentLabel = pathname.startsWith('/hackathons/') ? 'Hackathons' : ROUTE_LABELS[pathname] || (pathname.startsWith('/learning/') ? 'Curriculum Roadmap' : 'Workspace');
 
   return (
     <header className="app-topbar">
       {/* Left: Breadcrumbs */}
       <div className="app-topbar-left">
+        <button className="topbar-icon-btn nav-menu" aria-label="Open navigation" onClick={onToggleCollapse}><Menu size={18}/></button>
 
         <div className="topbar-breadcrumbs">
           <span className="breadcrumb-root">ARCSTEP</span>

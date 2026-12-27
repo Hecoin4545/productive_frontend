@@ -9,6 +9,7 @@ import RegisterPage from './pages/RegisterPage.jsx';
 import TodayPage from './pages/TodayPage.jsx';
 import CalendarPage from './pages/CalendarPage.jsx';
 import PlanPage from './pages/PlanPage.jsx';
+import Hackathons from './pages/Hackathons.jsx';
 import TimerPage from './pages/TimerPage.jsx';
 import AnalyticsPage from './pages/AnalyticsPage.jsx';
 import LearningPage from './pages/LearningPage.jsx';
@@ -59,6 +60,7 @@ export default function App() {
                   <Route path="learning/:id" element={<LearningPathDetailPage />} />
                   <Route path="calendar" element={<CalendarPage />} />
                   <Route path="plan" element={<PlanPage />} />
+                  <Route path="hackathons/:id?" element={<Hackathons />} />
                   <Route path="resources" element={<ResourcesPage />} />
                   <Route path="timer" element={<TimerPage />} />
                   <Route path="analytics" element={<AnalyticsPage />} />

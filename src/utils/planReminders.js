@@ -1,3 +1,5 @@
+import { DateTime } from 'luxon';
+
 export const DEFAULT_REMINDER_CONFIG = {
   enabled: true,
   intervalMinutes: 60,
@@ -33,14 +35,16 @@ export function normalizeReminderConfig(raw) {
 }
 
 export function toDateKey(val) {
+  if (typeof val === 'string' && /^\d{4}-\d\d-\d\d/.test(val)) return val.slice(0, 10);
   const d = new Date(val);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function parsePlanDateTime(dateVal, timeStr = '09:00') {
+export function parsePlanDateTime(dateVal, timeStr = '09:00', zone) {
   const key = typeof dateVal === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateVal)
     ? dateVal.slice(0, 10)
     : toDateKey(dateVal || new Date());
+  if (zone) return DateTime.fromISO(key + 'T' + (timeStr || '09:00'), { zone }).toJSDate();
   const [y, m, d] = key.split('-').map(Number);
   const [hh, mm] = (timeStr || '09:00').split(':').map(Number);
   return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0);
@@ -58,8 +62,8 @@ export function formatMinutesShort(mins) {
 
 export function getCountdownBadge(plan, now = new Date()) {
   if (plan.status === 'completed') return { label: 'COMPLETED', tone: 'success' };
-  const start = parsePlanDateTime(plan.startDate, plan.startTime || '09:00');
-  const end = parsePlanDateTime(plan.endDate || plan.startDate, plan.endTime || '21:00');
+  const start = parsePlanDateTime(plan.startDate, plan.startTime || '09:00', plan.timeZone);
+  const end = parsePlanDateTime(plan.endDate || plan.startDate, plan.endTime || '21:00', plan.timeZone);
 
   if (now >= start && now <= end) {
     const remMins = Math.max(1, Math.round((end - now) / 60000));
@@ -82,16 +86,16 @@ export function getCountdownBadge(plan, now = new Date()) {
  */
 export function analyzePlan(plan, now = new Date()) {
   const cfg = normalizeReminderConfig(plan.reminderConfig);
-  const eventStart = parsePlanDateTime(plan.startDate, plan.startTime || '09:00');
-  let eventEnd = parsePlanDateTime(plan.endDate || plan.startDate, plan.endTime || '21:00');
+  const eventStart = parsePlanDateTime(plan.startDate, plan.startTime || '09:00', plan.timeZone);
+  let eventEnd = parsePlanDateTime(plan.endDate || plan.startDate, plan.endTime || '21:00', plan.timeZone);
   if (eventEnd < eventStart) {
     eventEnd = new Date(eventEnd.getTime() + 86400000);
   }
 
   const allPhases = (plan.schedule || []).map((ph, index) => {
     const baseDate = ph.date || toDateKey(plan.startDate);
-    const startDt = parsePlanDateTime(baseDate, ph.startTime || '09:00');
-    let endDt = parsePlanDateTime(baseDate, ph.endTime || '10:00');
+    const startDt = parsePlanDateTime(baseDate, ph.startTime || '09:00', plan.timeZone);
+    let endDt = parsePlanDateTime(ph.endDate || baseDate, ph.endTime || '10:00', plan.timeZone);
     if (endDt < startDt) {
       endDt = new Date(endDt.getTime() + 86400000);
     }
@@ -118,7 +122,7 @@ export function analyzePlan(plan, now = new Date()) {
     .map((item, index) => ({ ...item, index }))
     .filter(item => !item.done);
 
-  const pendingPhases = allPhases.filter(ph => !ph.completed);
+  const pendingPhases = allPhases.filter(ph => !ph.completed).sort((a, b) => a.endDt - b.endDt);
 
   const activePhase = pendingPhases.find(ph => now >= ph.startDt && now <= ph.endDt) || null;
   const upcomingPhases = pendingPhases
@@ -212,6 +216,24 @@ export function evaluateDueReminder(plan, analysis, localRecord = {}, now = new 
 
   const notifiedMilestones = Array.isArray(localRecord.notifiedMilestones) ? localRecord.notifiedMilestones : [];
 
+  if (plan.category === 'hackathon') {
+    for (const phase of pendingPhases) {
+      if (phase.type === 'break') continue;
+      const minutes = Math.ceil((phase.endDt - now) / 60000);
+      if (minutes <= 0) continue;
+      const threshold = [60, 1440, 4320].find(lead => minutes <= lead);
+      if (!threshold) continue;
+      const milestoneKey = `due-${phase.phaseKey}-${+phase.endDt}-${threshold}`;
+      if (notifiedMilestones.includes(milestoneKey)) continue;
+      const status = phase.type === 'submission' ? 'Not submitted' : 'Pending';
+      return {
+        shouldNotify: true, reason: 'deadline', phaseKey: phase.phaseKey, milestoneKey,
+        headline: `${status} · due in ${minutes % 1440 === 0 ? minutes / 1440 + (minutes === 1440 ? ' day' : ' days') : formatMinutesShort(minutes)}`,
+        detail: `${phase.title} · ${phase.endDate || phase.date} ${phase.endTime} ${plan.timeZone || ''}`
+      };
+    }
+  }
+
   // 1. Timeline Approaching Triggers (higher priority than regular interval)
   if (activePhase) {
     const key = `phase-live-${activePhase.phaseKey}`;
@@ -268,6 +290,11 @@ export function evaluateDueReminder(plan, analysis, localRecord = {}, now = new 
   }
 
   // 2. Regular Interval Reminder (for things left or upcoming timeline)
+  // Keep long registration windows quiet between milestones.
+  if (plan.category === 'hackathon' && !analysis.isTimelineNear &&
+      (minsToStart > 1440 || (minsToStart < -1440 && minsToEnd > 1440))) {
+    return { shouldNotify: false };
+  }
   const hasWorkOrNearWindow = remainingCount > 0 || isLive || minsToStart <= 7 * 24 * 60;
   if (!hasWorkOrNearWindow) {
     return { shouldNotify: false };

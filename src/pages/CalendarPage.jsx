@@ -6,6 +6,8 @@ import {
   Check, Sparkles, Filter, RefreshCw
 } from 'lucide-react';
 import PageHeader from '../components/PageHeader.jsx';
+import { usePlanReminders } from '../context/PlanReminderContext.jsx';
+import HackathonCalendar from '../components/HackathonCalendar.jsx';
 import { getTodos, createTodo, updateTodo, deleteTodo } from '../services/api.js';
 import '../index.css';
 
@@ -55,6 +57,8 @@ const getSubjectTag = (desc) => {
 };
 
 export default function CalendarPage() {
+  const { plans } = usePlanReminders();
+  const [hackathons, setHackathons] = useState(false);
   const navigate = useNavigate();
   const [view, setView] = useState('week'); // 'month', 'week', 'day'
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -298,14 +302,24 @@ export default function CalendarPage() {
     return (totalMins / 60).toFixed(1);
   }, [todos, weekDays]);
 
+  if (hackathons) return <div className="hack">
+    <PageHeader title="Hackathon calendar" subtitle="Events, round deadlines and team tasks in each event’s time zone."
+      actions={<div className="hack-row">
+        <button className="btn btn-secondary" onClick={() => setHackathons(false)}>Study schedule</button>
+        <button className="btn btn-primary" onClick={() => navigate('/hackathons')}>All hackathons</button>
+      </div>}/>
+    <HackathonCalendar plans={plans.filter(p => p.category === 'hackathon')}/>
+  </div>;
+
   return (
     <div className="page-container" style={{ paddingBottom: '60px' }}>
       <PageHeader 
         marker="■ TELEMETRY STREAM // 2024-OCT-21 // SYNCHED TO CLOUD TIME // RESET: 04:00Z"
         title="TIME ALLOCATION & RHYTHM" 
-        subtitle="Plan deterministic deep work blocks. Fully synchronized with Google Calendar, LeetCode submission streams, and local Git commits."
+        subtitle="Plan study blocks or switch to your hackathon calendar for team deadlines."
         actions={
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className="btn btn-secondary" onClick={() => setHackathons(true)}>Hackathons</button>
             <button 
               className="btn btn-secondary" 
               style={{ fontSize: '12px', padding: '7px 14px', fontFamily: 'var(--font-mono)' }}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import HackathonImport from './HackathonImport.jsx';
 import {
   X, Plus, Trash2, ArrowUp, ArrowDown, Sparkles,
   Calendar, Clock, Users, Code2, CheckSquare, Link2, Layers, Bell
@@ -28,6 +29,7 @@ const emptyFormState = (defaultDate = new Date().toISOString().slice(0, 10), def
   const meta = CATEGORY_META[defaultCategory] || CATEGORY_META.hackathon;
   return {
     title: '',
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     category: defaultCategory,
     platformOrVenue: '',
     mode: 'online',
@@ -41,7 +43,7 @@ const emptyFormState = (defaultDate = new Date().toISOString().slice(0, 10), def
     participationType: defaultCategory === 'hackathon' ? 'team' : 'solo',
     teamName: '',
     teamMembers: [],
-    registrationStatus: 'registered',
+    registrationStatus: defaultCategory === 'hackathon' ? 'not_registered' : 'registered',
     problemTrackOrTheme: '',
     techStackOrLanguages: [...meta.defaultTech],
     targetGoal: '',
@@ -68,11 +70,15 @@ export default function PlanEventModal({
   initialEvent = null,
   defaultDate,
   defaultCategory = 'hackathon',
+  hackathonOnly = false,
+  saveError = '',
   saving = false
 }) {
   const [activeTab, setActiveTab] = useState('basics');
   const [form, setForm] = useState(() => emptyFormState(defaultDate, defaultCategory));
   const [error, setError] = useState('');
+  const [review, setReview] = useState(null);
+  const [busy, setBusy] = useState('');
 
   // Inline add inputs
   const [newTech, setNewTech] = useState('');
@@ -102,10 +108,14 @@ export default function PlanEventModal({
   useEffect(() => {
     if (!isOpen) return;
     setActiveTab('basics');
+    setReview(null);
+    setBusy('');
     setError('');
     if (initialEvent) {
       setForm({
         title: initialEvent.title || '',
+        __v: initialEvent.__v,
+        timeZone: initialEvent.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
         category: initialEvent.category || 'hackathon',
         platformOrVenue: initialEvent.platformOrVenue || '',
         mode: initialEvent.mode || 'online',
@@ -171,9 +181,10 @@ export default function PlanEventModal({
         {
           title: '',
           date: prev.startDate,
+          endDate: prev.category === 'hackathon' ? prev.startDate : '',
           startTime: prev.startTime || '09:00',
-          endTime: '11:00',
-          type: prev.category === 'hackathon' ? 'hacking' : 'contest_window',
+          endTime: prev.category === 'hackathon' ? '23:59' : '11:00',
+          type: prev.category === 'hackathon' ? 'submission' : 'contest_window',
           notes: '',
           completed: false
         }
@@ -182,14 +193,23 @@ export default function PlanEventModal({
   };
 
   const applyBlueprint = (blueprintKey) => {
+    if (form.schedule.length && !window.confirm('Replace the current schedule and its completion history?')) return;
     const generated = generateScheduleBlueprint(blueprintKey, form.startDate, form.startTime);
-    setForm(prev => ({ ...prev, schedule: generated }));
+    const last = generated.at(-1);
+    setForm(prev => ({
+      ...prev, schedule: generated,
+      ...(blueprintKey.startsWith('hack_') && last ? { endDate: last.endDate, endTime: last.endTime } : {})
+    }));
   };
 
   const updatePhase = (idx, field, val) => {
     setForm(prev => ({
       ...prev,
-      schedule: prev.schedule.map((item, i) => (i === idx ? { ...item, [field]: val } : item))
+      schedule: prev.schedule.map((item, i) => {
+        if (i !== idx) return item;
+        if (field === 'date' && item.endDate === item.date) return { ...item, date: val, endDate: val };
+        return { ...item, [field]: val };
+      })
     }));
   };
 
@@ -275,7 +295,12 @@ export default function PlanEventModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (busy || saving) return;
     setError('');
+    if ([form.eventUrl, ...form.links.map(l => l.url)].some(url => url && !/^https?:\/\//i.test(url))) {
+      setError('Use http or https links for the organizer and project resources.');
+      return;
+    }
     if (!form.title.trim()) {
       setActiveTab('basics');
       setError('Event title is required.');
@@ -295,6 +320,17 @@ export default function PlanEventModal({
     const cleanSchedule = form.schedule
       .filter(p => p.title && p.title.trim())
       .map(p => ({ ...p, title: p.title.trim(), date: p.date || form.startDate }));
+    if (cleanSchedule.length !== form.schedule.length) {
+      setActiveTab('schedule');
+      setError('Give each round a title or remove empty rows.');
+      return;
+    }
+
+    if (cleanSchedule.some(p => !p.startTime || !p.endTime || (p.endDate && (p.endDate < p.date || (p.endDate === p.date && p.endTime < p.startTime))))) {
+      setActiveTab('schedule');
+      setError('Check the end date and time of each round.');
+      return;
+    }
 
     const [sy, sm, sd] = form.startDate.split('-').map(Number);
     const [ey, em, ed] = form.endDate.split('-').map(Number);
@@ -302,8 +338,8 @@ export default function PlanEventModal({
     onSave({
       ...form,
       title: form.title.trim(),
-      startDate: new Date(sy, sm - 1, sd, 12, 0, 0).toISOString(),
-      endDate: new Date(ey, em - 1, ed, 12, 0, 0).toISOString(),
+      startDate: new Date(Date.UTC(sy, sm - 1, sd, 12)).toISOString(),
+      endDate: new Date(Date.UTC(ey, em - 1, ed, 12)).toISOString(),
       schedule: cleanSchedule
     });
   };
@@ -319,7 +355,8 @@ export default function PlanEventModal({
               <span className="plan-duration-pill">WINDOW: {durationLabel}</span>
             </div>
             <h2 className="plan-modal-title">
-              {initialEvent ? 'EDIT COMPETITION / HACKATHON PLAN' : 'SCHEDULE HACKATHON / DSA / CP EVENT'}
+              {hackathonOnly ? (initialEvent ? 'Edit hackathon' : 'New hackathon') :
+                initialEvent ? 'EDIT COMPETITION / HACKATHON PLAN' : 'SCHEDULE HACKATHON / DSA / CP EVENT'}
             </h2>
           </div>
           <button type="button" className="topbar-icon-btn" onClick={onClose} aria-label="Close modal">
@@ -334,9 +371,10 @@ export default function PlanEventModal({
               key={tab.id}
               type="button"
               className={`plan-modal-tab ${activeTab === tab.id ? 'active' : ''}`}
+              disabled={!!busy}
               onClick={() => setActiveTab(tab.id)}
             >
-              <span>{tab.label}</span>
+              <span>{hackathonOnly ? { basics: 'Details', schedule: 'Rounds', team: 'Team', prep: 'Checklist' }[tab.id] : tab.label}</span>
               {tab.id === 'schedule' && form.schedule.length > 0 && (
                 <span className="plan-tab-count">{form.schedule.length}</span>
               )}
@@ -351,7 +389,14 @@ export default function PlanEventModal({
           {/* TAB 1: BASICS & WINDOW */}
           {activeTab === 'basics' && (
             <div className="plan-form-stack">
-              <div>
+              {form.category === 'hackathon' && !initialEvent && <HackathonImport
+                review={review} busy={busy} setBusy={setBusy} showRounds={() => setActiveTab('schedule')}
+                apply={data => {
+                  setReview(data);
+                  setForm(prev => ({ ...prev, ...data.draft, techStackOrLanguages: [] }));
+                }}
+              />}
+              {!hackathonOnly && initialEvent?.category !== 'hackathon' && <div>
                 <label className="plan-field-label">COMPETITION CATEGORY</label>
                 <div className="plan-category-grid">
                   {Object.values(CATEGORY_META).map(cat => {
@@ -361,6 +406,7 @@ export default function PlanEventModal({
                         key={cat.key}
                         type="button"
                         onClick={() => handleCategorySwitch(cat.key)}
+                        disabled={!!busy}
                         className={`plan-cat-choice ${selected ? 'selected' : ''}`}
                         style={{
                           borderColor: selected ? cat.color : undefined,
@@ -373,9 +419,14 @@ export default function PlanEventModal({
                     );
                   })}
                 </div>
-              </div>
+              </div>}
 
               <div className="plan-form-grid-2">
+                {form.category === 'hackathon' && <label className="plan-field-label">EVENT TIME ZONE
+                  <select className="form-input" value={form.timeZone} onChange={e => setForm({ ...form, timeZone: e.target.value })}>
+                    {[...new Set([form.timeZone, 'UTC', 'Asia/Kolkata', ...(Intl.supportedValuesOf?.('timeZone') || [])])].map(z => <option key={z}>{z}</option>)}
+                  </select>
+                </label>}
                 <div style={{ gridColumn: '1 / -1' }}>
                   <label className="plan-field-label">EVENT / COMPETITION NAME *</label>
                   <input
@@ -595,7 +646,7 @@ export default function PlanEventModal({
                           checked={Boolean(form.reminderConfig.notifyEmail)}
                           onChange={e => updateReminderField('notifyEmail', e.target.checked)}
                         />
-                        <span>Email Digest</span>
+                        <span>{form.category === 'hackathon' ? 'Deadline emails' : 'Email Digest'}</span>
                       </label>
                       {form.reminderConfig.notifyDesktop && notifPerm === 'default' && (
                         <button type="button" className="btn btn-secondary btn-sm" onClick={handleEnableBrowserAlerts}>
@@ -616,6 +667,9 @@ export default function PlanEventModal({
           {/* TAB 2: FULL EVENT SCHEDULE */}
           {activeTab === 'schedule' && (
             <div className="plan-form-stack">
+              {form.category === 'hackathon' && <div className="hack-import">
+                Use a submission round for each PPT, prototype or other deliverable. The end time is the deadline in {form.timeZone}. Reminders for open rounds start 3 days before the deadline.
+              </div>}
               {form.reminderConfig?.enabled && (
                 <div className="plan-reminder-hint-bar">
                   <Bell size={12} color="#E03E2D" />
@@ -636,16 +690,16 @@ export default function PlanEventModal({
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => applyBlueprint('hack_36')}>
                     36H Hackathon
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => applyBlueprint('cp_contest')}>
+                  {!hackathonOnly && <><button type="button" className="btn btn-secondary btn-sm" onClick={() => applyBlueprint('cp_contest')}>
                     CP Contest + Upsolve
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => applyBlueprint('dsa_sprint')}>
                     DSA Mock Sprint
-                  </button>
+                  </button></>}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span className="plan-field-label" style={{ margin: 0 }}>
                   EVENT TIMELINE PHASES ({form.schedule.length})
                 </span>
@@ -656,7 +710,7 @@ export default function PlanEventModal({
                     </button>
                   )}
                   <button type="button" className="btn btn-primary btn-sm" onClick={addSchedulePhase}>
-                    <Plus size={12} /> Add Phase
+                    <Plus size={12} /> {form.category === 'hackathon' ? 'Add round' : 'Add Phase'}
                   </button>
                 </div>
               </div>
@@ -678,7 +732,7 @@ export default function PlanEventModal({
                         <input
                           type="text"
                           className="form-input plan-phase-title-input"
-                          placeholder="Phase title (e.g. Mentor Checkpoint #1, Code Freeze)"
+                          placeholder={form.category === 'hackathon' ? 'Round 1 · PPT submission' : 'Phase title'}
                           value={phase.title}
                           onChange={e => updatePhase(idx, 'title', e.target.value)}
                         />
@@ -704,25 +758,33 @@ export default function PlanEventModal({
                         </div>
                       </div>
 
-                      <div className="plan-phase-editor-bottom">
+                      <div className="plan-phase-editor-bottom hack-phase">
+                        <label>Start date
                         <input
                           type="date"
                           className="form-input plan-input-mono"
                           value={phase.date || form.startDate}
                           onChange={e => updatePhase(idx, 'date', e.target.value)}
-                        />
+                        /></label>
+                        <label>Start
                         <input
                           type="time"
                           className="form-input plan-input-mono"
                           value={phase.startTime || '09:00'}
                           onChange={e => updatePhase(idx, 'startTime', e.target.value)}
-                        />
+                        /></label>
+                        <label>End date
+                          <input type="date" className="form-input plan-input-mono"
+                            value={phase.endDate || phase.date || form.startDate}
+                            onChange={e => updatePhase(idx, 'endDate', e.target.value)}/>
+                        </label>
+                        <label>Deadline
                         <input
                           type="time"
                           className="form-input plan-input-mono"
                           value={phase.endTime || '10:00'}
                           onChange={e => updatePhase(idx, 'endTime', e.target.value)}
-                        />
+                        /></label>
                         <input
                           type="text"
                           className="form-input"
@@ -1017,6 +1079,7 @@ export default function PlanEventModal({
             </div>
           )}
 
+          {saveError && <div className="plan-error-banner" role="alert">{saveError}</div>}
           {error && (
             <div className="plan-error-banner">{error}</div>
           )}
@@ -1054,8 +1117,8 @@ export default function PlanEventModal({
               <button type="button" className="btn btn-secondary" onClick={onClose}>
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'SAVING...' : (initialEvent ? 'UPDATE EVENT PLAN' : 'PUBLISH EVENT PLAN')}
+              <button type="submit" className="btn btn-primary" disabled={saving || !!busy}>
+                {saving ? 'Saving…' : initialEvent ? 'Save changes' : hackathonOnly ? 'Create workspace' : 'Save event plan'}
               </button>
             </div>
           </div>

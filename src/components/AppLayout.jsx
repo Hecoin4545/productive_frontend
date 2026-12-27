@@ -9,12 +9,18 @@ import { useTimer } from '../context/TimerContext.jsx';
 export default function AppLayout() {
   const { isActive, summaryOpen } = useTimer();
   const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => setMenuOpen(false), [pathname]);
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     return localStorage.getItem('arcstep_sidebar_collapsed') === 'true';
   });
 
   const toggleSidebar = () => {
+    if (window.matchMedia('(max-width: 768px)').matches) {
+      setMenuOpen(open => !open);
+      return;
+    }
     setIsSidebarCollapsed(prev => {
       const next = !prev;
       localStorage.setItem('arcstep_sidebar_collapsed', String(next));
@@ -53,8 +59,10 @@ export default function AppLayout() {
 
   return (
     <div className={`app-layout ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      {menuOpen && <button className="nav-shade" aria-label="Close navigation" onClick={() => setMenuOpen(false)}/>}
       <Sidebar
-        isCollapsed={isSidebarCollapsed}
+        menuOpen={menuOpen}
+        isCollapsed={!menuOpen && isSidebarCollapsed}
         onToggleCollapse={toggleSidebar}
       />
       <main className="main-content">

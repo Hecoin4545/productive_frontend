@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from './AuthContext.jsx';
-import { getPlans, sendPlanReminderEmail, updatePlan } from '../services/api.js';
+import { getPlans, sendPlanReminderEmail, updatePlan, updateWork } from '../services/api.js';
 import {
   analyzePlan,
   evaluateDueReminder,
@@ -107,10 +107,10 @@ export function PlanReminderProvider({ children }) {
     return () => window.removeEventListener('plan-events-updated', handleSync);
   }, [fetchPlans]);
 
-  // Refresh plans periodically (every 5 minutes) in case changes occurred elsewhere
+  // Refresh shared progress even outside the workspace.
   useEffect(() => {
     if (!user) return undefined;
-    const refreshId = setInterval(fetchPlans, 5 * 60 * 1000);
+    const refreshId = setInterval(fetchPlans, 60000);
     return () => clearInterval(refreshId);
   }, [user, fetchPlans]);
 
@@ -187,7 +187,7 @@ export function PlanReminderProvider({ children }) {
           `Arcstep: ${plan.title}`,
           `${decision.headline} — ${decision.detail}`,
           () => {
-            window.location.href = `/plan?event=${plan._id}`;
+            window.location.href = plan.category === 'hackathon' ? `/hackathons/${plan._id}` : `/plan?event=${plan._id}`;
           }
         );
       }
@@ -199,7 +199,7 @@ export function PlanReminderProvider({ children }) {
       }
 
       // Dispatch optional email reminder (throttled server-side too)
-      if (analysis.cfg.notifyEmail) {
+      if (analysis.cfg.notifyEmail && plan.category !== 'hackathon') {
         sendPlanReminderEmail(plan._id, {
           countdownText: analysis.countdown.label
         }).catch(() => {});
@@ -210,6 +210,7 @@ export function PlanReminderProvider({ children }) {
         plan,
         analysis,
         reason: decision.reason,
+        phaseKey: decision.phaseKey,
         headline: decision.headline,
         detail: decision.detail,
         triggeredAt: currentNow.toISOString()
@@ -221,6 +222,7 @@ export function PlanReminderProvider({ children }) {
         const merged = [...prev];
         for (const alert of newAlerts) {
           const idx = merged.findIndex(a => a.planId === alert.planId);
+          if (idx >= 0 && merged[idx].reason === 'deadline' && alert.reason !== 'deadline') continue;
           if (idx >= 0) merged[idx] = alert;
           else merged.unshift(alert);
         }
@@ -247,7 +249,8 @@ export function PlanReminderProvider({ children }) {
         const freshPlan = plans.find(p => p._id === alert.planId);
         if (!freshPlan) return null;
         const freshAnalysis = analyzePlan(freshPlan, now);
-        if (freshAnalysis.isClosed || freshAnalysis.isEnded) return null;
+        if (freshAnalysis.isClosed || freshAnalysis.isEnded || !freshAnalysis.cfg.enabled) return null;
+        if (alert.phaseKey && !freshAnalysis.pendingPhases.some(p => p.phaseKey === alert.phaseKey && p.endDt >= now)) return null;
         return { ...alert, plan: freshPlan, analysis: freshAnalysis };
       })
       .filter(Boolean)
@@ -320,7 +323,9 @@ export function PlanReminderProvider({ children }) {
     setPlans(prev => prev.map(p => (p._id === plan._id ? optimistic : p)));
     window.dispatchEvent(new CustomEvent('plan-events-updated', { detail: { plan: optimistic } }));
     try {
-      const res = await updatePlan(plan._id, { prepChecklist: nextPrep });
+      const res = plan.category === 'hackathon'
+        ? await updateWork(plan._id, { item: nextPrep[prepIdx]._id, done: nextPrep[prepIdx].done, inProgress: false })
+        : await updatePlan(plan._id, { prepChecklist: nextPrep });
       if (res.data?.data) {
         window.dispatchEvent(new CustomEvent('plan-events-updated', { detail: { plan: res.data.data } }));
       }
@@ -337,7 +342,9 @@ export function PlanReminderProvider({ children }) {
     setPlans(prev => prev.map(p => (p._id === plan._id ? optimistic : p)));
     window.dispatchEvent(new CustomEvent('plan-events-updated', { detail: { plan: optimistic } }));
     try {
-      const res = await updatePlan(plan._id, { schedule: nextSchedule });
+      const res = plan.category === 'hackathon'
+        ? await updateWork(plan._id, { kind: 'round', item: nextSchedule[phaseIdx]._id, done: nextSchedule[phaseIdx].completed })
+        : await updatePlan(plan._id, { schedule: nextSchedule });
       if (res.data?.data) {
         window.dispatchEvent(new CustomEvent('plan-events-updated', { detail: { plan: res.data.data } }));
       }

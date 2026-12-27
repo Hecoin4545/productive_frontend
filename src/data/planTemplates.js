@@ -13,11 +13,15 @@ export const CATEGORY_META = {
     prizePlaceholder: 'e.g. $5,000 Track Prize / Top 5 Finalist',
     defaultTech: ['React', 'Node.js', 'Python', 'MongoDB'],
     defaultChecklist: [
-      { label: 'Confirm team registration & check-in pass', done: false },
-      { label: 'Prepare boilerplate repo, auth & deployment pipeline', done: false },
-      { label: 'Verify API keys, cloud credits & local dev tools', done: false },
-      { label: 'Draft problem statement & architecture diagram', done: false },
-      { label: 'Reserve time for 3-minute demo video & pitch deck', done: false }
+      { label: 'Check eligibility, team size, registration and check-in rules', done: false },
+      { label: 'Review judging criteria, permitted tools and submission formats', done: false },
+      { label: 'Choose a problem, define the MVP and assign roles', done: false },
+      { label: 'Prepare wireframes and an architecture diagram', done: false },
+      { label: 'Set up the repository, deployment and README', done: false },
+      { label: 'Build and test the main demo flow', done: false },
+      { label: 'Finish the pitch deck using the required template and slide limit', done: false },
+      { label: 'Rehearse the pitch, record a backup demo and check sharing permissions', done: false },
+      { label: 'Submit on the organizer portal and save the confirmation', done: false }
     ]
   },
   dsa: {
@@ -81,11 +85,12 @@ export const CATEGORY_META = {
 };
 
 export const PHASE_TYPES = [
+  { value: 'registration', label: 'Registration deadline', color: '#D97706' },
   { value: 'opening', label: 'Opening / Brief', color: '#5C5B56' },
   { value: 'hacking', label: 'Build / Hack', color: '#E03E2D' },
   { value: 'checkpoint', label: 'Checkpoint / Eval', color: '#D97706' },
   { value: 'contest_window', label: 'Contest Window', color: '#7C3AED' },
-  { value: 'submission', label: 'Code Freeze / Submit', color: '#DC2626' },
+  { value: 'submission', label: 'Submission / PPT deadline', color: '#DC2626' },
   { value: 'pitch', label: 'Demo / Pitch', color: '#2563EB' },
   { value: 'upsolve', label: 'Editorial / Upsolve', color: '#16A34A' },
   { value: 'break', label: 'Rest / Sync', color: '#8C8A82' },
@@ -123,6 +128,7 @@ export function generateScheduleBlueprint(blueprintKey, startDate, startTime) {
     return {
       title,
       date: s.date,
+      endDate: e.date,
       startTime: s.time,
       endTime: e.time,
       type,
